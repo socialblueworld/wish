@@ -1,0 +1,161 @@
+export type ThemeId =
+  | 'blush-romance'
+  | 'dreamy-lavender'
+  | 'peach-glow'
+  | 'moonlit-ocean'
+  | 'warm-ivory-gold'
+  | 'emerald-forest';
+
+export type FontId = 'elegant' | 'dreamy' | 'modern';
+
+export type TextSizeId = 'small' | 'medium' | 'large';
+
+export type OccasionId =
+  | 'love-letter'
+  | 'anniversary'
+  | 'birthday'
+  | 'friendship'
+  | 'gratitude'
+  | 'celebration';
+
+export type RecipientRelationId =
+  | 'friend'
+  | 'girlfriend'
+  | 'boyfriend'
+  | 'parents'
+  | 'sibling'
+  | 'special';
+
+export type PageDesignId =
+  | 'romantic-glass'
+  | 'editorial-magazine'
+  | 'scrapbook-polaroid'
+  | 'minimal-bento';
+
+export type RevealStyleId = 'envelope' | 'gift-box' | 'sky-lanterns' | 'balloon-pop';
+
+export type GalleryStyleId = 'carousel' | 'polaroid-stack';
+
+export type SoundSlot =
+  | 'enterSurprise'
+  | 'envelopeOpen'
+  | 'giftOpen'
+  | 'lanternLight'
+  | 'balloonPop'
+  | 'teddyReveal'
+  | 'photoMemory'
+  | 'finalSurprise'
+  | 'keepSmile';
+
+export interface SurprisePhoto {
+  id: string;
+  url: string;
+  caption: string;
+  displayOrder: number;
+}
+
+export interface SurpriseMilestone {
+  id: string;
+  dateLabel: string;
+  title: string;
+  note: string;
+}
+
+export interface SurpriseCapsule {
+  id: string;
+  badge: string;
+  prompt: string;
+  secretNote: string;
+}
+
+export interface ScratchNoteConfig {
+  heading: string;
+  coverLabel: string;
+  secretText: string;
+}
+
+export interface SecretLockConfig {
+  enabled: boolean;
+  mode: 'pin' | 'date';
+  salt: string;
+  hash: string;
+  hint?: string;
+}
+
+export interface SurpriseSounds {
+  enterSurprise?: string;
+  envelopeOpen?: string;
+  giftOpen?: string;
+  lanternLight?: string;
+  balloonPop?: string;
+  teddyReveal?: string;
+  photoMemory?: string;
+  finalSurprise?: string;
+  keepSmile?: string;
+  backgroundMusic?: string;
+  bgMusicVolume: number;
+  voiceNote?: string;
+  voiceNoteLabel?: string;
+}
+
+export interface SurprisePageToggles {
+  welcome: boolean;
+  envelope: boolean;
+  counter: boolean;
+  message: boolean;
+  timeline: boolean;
+  scratchCard: boolean;
+  capsules: boolean;
+  voiceNote: boolean;
+  photos: boolean;
+  finalSurprise: boolean;
+}
+
+export interface CustomThemeColors {
+  accentHex?: string;
+  bgHex?: string;
+}
+
+export interface SurpriseConfig {
+  recipientRelation: RecipientRelationId;
+  pageDesign: PageDesignId;
+  occasion: OccasionId;
+  revealStyle: RevealStyleId;
+  galleryStyle: GalleryStyleId;
+  startDate: string; // YYYY-MM-DD
+  startTime: string; // HH:mm (24h, interpreted in Asia/Kolkata IST)
+  timezone: string; // 'Asia/Kolkata'
+  welcomeHeading: string;
+  welcomeSubtitle: string;
+  enterButtonText: string;
+  timerHeading: string;
+  timerSubtitle: string;
+  messageHeading: string;
+  specialMessage: string;
+  finalButtonText: string;
+  finalNote: string;
+  theme: ThemeId;
+  font: FontId;
+  textSize: TextSizeId;
+  sounds: SurpriseSounds;
+  pages: SurprisePageToggles;
+  milestones: SurpriseMilestone[];
+  capsules: SurpriseCapsule[];
+  scratchNote: ScratchNoteConfig;
+  secretLock: SecretLockConfig;
+  customColors?: CustomThemeColors;
+}
+
+export interface Surprise {
+  id: string;
+  slug: string;
+  recipientName: string;
+  title: string;
+  isActive: boolean;
+  config: SurpriseConfig;
+  photos: SurprisePhoto[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SurpriseInput = Omit<Surprise, 'id' | 'createdAt' | 'updatedAt'>;

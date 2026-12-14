@@ -1,0 +1,102 @@
+{
+  "surprises": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "slug": "moonlight-2026",
+      "recipientName": "Ananya",
+      "title": "Moonlight Keepsake",
+      "isActive": true,
+      "createdAt": "2026-11-29T02:42:13.112Z",
+      "updatedAt": "2026-11-29T02:42:13.112Z",
+      "config": {
+        "startDate": "2026-11-23",
+        "startTime": "06:52",
+        "timezone": "Asia/Kolkata",
+        "welcomeHeading": "Hey, Beautiful! ♡",
+        "welcomeSubtitle": "A little surprise, made just for you.",
+        "enterButtonText": "Can you enter your surprise?",
+        "timerHeading": "Our Story Started Here ✨",
+        "timerSubtitle": "Every second holds a memory.",
+        "messageHeading": "A Little Message For You 💌",
+        "specialMessage": "From that quiet morning at 6:52 AM when everything softly shifted, every ordinary hour has turned into something worth keeping.\n\nThank you for the warmth in your voice, the calm in your laughter, and every unhurried moment we have shared since.",
+        "finalButtonText": "Keep this smile ♡",
+        "finalNote": "No matter how many days pass on this clock, you will always be my favorite chapter. Keep smiling — today and every tomorrow.",
+        "theme": "blush-romance",
+        "font": "elegant",
+        "textSize": "medium",
+        "sounds": {
+          "bgMusicVolume": 0.35
+        }
+      },
+      "photos": [
+        {
+          "id": "seed-p1",
+          "url": "/src/assets/images/memory_sunset_walk_1795919792810.jpg",
+          "caption": "Golden hour by the water — the quiet walk we never wanted to end.",
+          "displayOrder": 0
+        },
+        {
+          "id": "seed-p2",
+          "url": "/src/assets/images/memory_lantern_evening_1795919793764.jpg",
+          "caption": "Warm tea, lantern glow, and hours that felt like minutes.",
+          "displayOrder": 1
+        },
+        {
+          "id": "seed-p3",
+          "url": "/src/assets/images/memory_botanical_rain_1795919793518.jpg",
+          "caption": "Peonies after the soft morning rain inside the glasshouse.",
+          "displayOrder": 2
+        },
+        {
+          "id": "seed-p4",
+          "url": "/src/assets/images/memory_starlight_picnic_1795919794365.jpg",
+          "caption": "Under a sky full of quiet stars, wishing time would slow down.",
+          "displayOrder": 3
+        }
+      ]
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "slug": "special-memory",
+      "recipientName": "Meera",
+      "title": "Starlight Chapter",
+      "isActive": true,
+      "createdAt": "2026-11-29T02:42:13.112Z",
+      "updatedAt": "2026-11-29T02:42:13.112Z",
+      "config": {
+        "startDate": "2026-11-23",
+        "startTime": "06:52",
+        "timezone": "Asia/Kolkata",
+        "welcomeHeading": "Hey, Beautiful! ♡",
+        "welcomeSubtitle": "A little surprise, made just for you.",
+        "enterButtonText": "Can you enter your surprise?",
+        "timerHeading": "Our Story Started Here ✨",
+        "timerSubtitle": "Every second holds a memory.",
+        "messageHeading": "A Little Message For You 💌",
+        "specialMessage": "Some moments arrive softly and stay forever. Here is to every quiet laugh, late-night talk, and sunlit morning ahead of us.",
+        "finalButtonText": "Keep this smile ♡",
+        "finalNote": "May this little page always remind you how deeply appreciated you are.",
+        "theme": "dreamy-lavender",
+        "font": "dreamy",
+        "textSize": "medium",
+        "sounds": {
+          "bgMusicVolume": 0.35
+        }
+      },
+      "photos": [
+        {
+          "id": "seed-p5",
+          "url": "/src/assets/images/memory_starlight_picnic_1795919794365.jpg",
+          "caption": "Lantern light and an endless sky of stars.",
+          "displayOrder": 0
+        },
+        {
+          "id": "seed-p6",
+          "url": "/src/assets/images/memory_lantern_evening_1795919793764.jpg",
+          "caption": "Our favorite evening corner.",
+          "displayOrder": 1
+        }
+      ]
+    }
+  ]
+}
