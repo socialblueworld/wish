@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Flame, Heart, Sparkles, X } from 'lucide-react';
+import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
+import { Flame, Heart, Sparkles, Star, Sun, X } from 'lucide-react';
 import {
   DEFAULT_SURPRISE_CONFIG,
   FONTS,
@@ -11,12 +11,15 @@ import {
 } from '../../constants/themes';
 import type { Surprise, SurpriseConfig, SurprisePageToggles } from '../../types/surprise';
 import { soundEngine } from '../../utils/soundEngine';
+import { BirthdayCakeScene, type CakeStage } from '../three/BirthdayCakeScene';
 import { EnvelopeTeddyScene, type EnvelopeStage } from '../three/EnvelopeTeddyScene';
 import { GiftBoxScene, type GiftBoxStage } from '../three/GiftBoxScene';
 import { RomanticBackdropCanvas } from '../three/RomanticBackdropCanvas';
 import { SkyLanternScene, type LanternStage } from '../three/SkyLanternScene';
 import { WelcomeHeartCanvas } from '../three/WelcomeHeartCanvas';
+import { AmbientEffectsCanvas } from './AmbientEffectsCanvas';
 import { BalloonPopScene } from './BalloonPopScene';
+import { ConstellationScene } from './ConstellationScene';
 import { ElapsedStoryCounter } from './ElapsedStoryCounter';
 import { HeartConfettiCanvas } from './HeartConfettiCanvas';
 import { MilestoneTimeline } from './MilestoneTimeline';
@@ -55,17 +58,39 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
   };
 
   const revealStyle = config.revealStyle || 'envelope';
+  const relation = config.recipientRelation || 'special';
   const occasionLabel = OCCASION_TEMPLATES[config.occasion]?.name || 'Keepsake';
   const isStoryLightPaper = phaseAwareIsLight();
+
+  const renderRelationIcon = (className: string, fillAccent = true) => {
+    const style = fillAccent
+      ? { color: surface.textAccent, fill: surface.textAccent }
+      : { color: surface.textAccent };
+    if (relation === 'brother' || relation === 'friend' || relation === 'sibling') {
+      return <Star className={className} style={style} aria-hidden="true" />;
+    }
+    if (relation === 'father' || relation === 'parents') {
+      return <Sun className={className} style={{ color: surface.textAccent }} aria-hidden="true" />;
+    }
+    return <Heart className={className} style={style} aria-hidden="true" />;
+  };
 
   const [phase, setPhase] = useState<ScenePhase>(() => getInitialPhase(config, pages));
   const [isLeavingWelcome, setIsLeavingWelcome] = useState(false);
   const [envelopeStage, setEnvelopeStage] = useState<EnvelopeStage>('idle');
   const [giftStage, setGiftStage] = useState<GiftBoxStage>('idle');
   const [lanternStage, setLanternStage] = useState<LanternStage>('idle');
+  const [cakeStage, setCakeStage] = useState<CakeStage>('idle');
   const [hasInteracted, setHasInteracted] = useState(false);
   const [showFinalModal, setShowFinalModal] = useState(false);
   const [confettiActive, setConfettiActive] = useState(false);
+
+  const { scrollYProgress } = useScroll();
+  const smoothScrollProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 28,
+    restDelta: 0.001,
+  });
 
   const timersRef = useRef<number[]>([]);
 
@@ -183,6 +208,29 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
     );
   };
 
+  const handleCakeBlow = () => {
+    if (cakeStage !== 'idle') return;
+    setHasInteracted(true);
+    clearSequenceTimers();
+
+    setCakeStage('wishing');
+    soundEngine.playSlot('candleBlow', config.sounds);
+
+    timersRef.current.push(
+      window.setTimeout(() => setCakeStage('blowing'), 650),
+      window.setTimeout(() => {
+        setCakeStage('celebrate');
+        setConfettiActive(true);
+        soundEngine.playSlot('teddyReveal', config.sounds);
+      }, 1750),
+      window.setTimeout(() => setCakeStage('ready'), 2850),
+      window.setTimeout(() => {
+        setConfettiActive(false);
+        setPhase('story');
+      }, 4800)
+    );
+  };
+
   const handleFinalSurprise = () => {
     soundEngine.playSlot('finalSurprise', config.sounds);
     setConfettiActive(true);
@@ -247,6 +295,16 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
     lighting: 'Lighting the warm lanterns…',
     rising: 'Sending wishes into the night sky…',
     celebrate: 'Rising brightly with gratitude…',
+    ready: 'Turning to your story…',
+  };
+
+  const cakeStepCaption: Record<CakeStage, string> = {
+    idle: recipientName
+      ? `Make a silent wish for ${recipientName} — tap the cake to blow candles`
+      : 'Make a wish & tap the cake to blow out the candles',
+    wishing: 'Holding a quiet wish…',
+    blowing: 'Blowing out the candles…',
+    celebrate: 'Happy celebration! Wishing you endless joy…',
     ready: 'Turning to your story…',
   };
 
@@ -321,11 +379,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
               >
                 02 · Personal Letter
               </span>
-              <Heart
-                className="w-4 h-4 shrink-0"
-                style={{ color: surface.textAccent, fill: surface.textAccent }}
-                aria-hidden="true"
-              />
+              {renderRelationIcon('w-4 h-4 shrink-0')}
             </div>
           ) : (
             <div className={`flex ${alignLeft ? 'justify-start' : 'justify-center'} mb-5`}>
@@ -342,11 +396,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                   backgroundColor: surface.subtleSurface,
                 }}
               >
-                <Heart
-                  className="w-5 h-5"
-                  style={{ color: surface.textAccent, fill: surface.textAccent }}
-                  aria-hidden="true"
-                />
+                {renderRelationIcon('w-5 h-5')}
               </motion.div>
             </div>
           )}
@@ -430,6 +480,28 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
           (hasInteracted || phase === 'story') && phase !== 'exited' && phase !== 'lock'
         }
       />
+      {(phase === 'story' ||
+        (phase === 'welcome' && surface.designId !== 'romantic-glass') ||
+        (phase === 'envelope' &&
+          (revealStyle === 'balloon-pop' || revealStyle === 'star-constellation'))) && (
+        <AmbientEffectsCanvas
+          effect={config.ambientEffect}
+          occasion={config.occasion}
+          relation={relation}
+          theme={theme}
+          surface={surface}
+        />
+      )}
+      {phase === 'story' && (
+        <motion.div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 h-[3px] z-40 origin-left pointer-events-none"
+          style={{
+            scaleX: smoothScrollProgress,
+            backgroundColor: surface.textAccent,
+          }}
+        />
+      )}
       <HeartConfettiCanvas active={confettiActive} theme={theme} />
 
       {/* REALISTIC PAGE-TURN SCENE CHOREOGRAPHY */}
@@ -473,7 +545,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                     style={{ borderColor: surface.dividerColor, color: surface.textAccent }}
                   >
                     <span>Keepsake Edition · {occasionLabel}</span>
-                    <span className="tabular-nums">{config.startDate}</span>
+                    {pages.counter && <span className="tabular-nums">{config.startDate}</span>}
                   </div>
 
                   {/* Center Editorial Cover Typography */}
@@ -503,11 +575,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                         className="h-px w-16"
                         style={{ backgroundColor: surface.dividerColor }}
                       />
-                      <Heart
-                        className="w-4 h-4"
-                        style={{ color: surface.textAccent, fill: surface.textAccent }}
-                        aria-hidden="true"
-                      />
+                      {renderRelationIcon('w-4 h-4')}
                       <span
                         className="h-px w-16"
                         style={{ backgroundColor: surface.dividerColor }}
@@ -634,12 +702,14 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       <span>{config.enterButtonText}</span>
                     </motion.button>
 
-                    <p
-                      className="text-xs mt-6 opacity-75 tabular-nums"
-                      style={{ color: surface.textSecondary }}
-                    >
-                      Archived since {config.startDate}
-                    </p>
+                    {pages.counter && (
+                      <p
+                        className="text-xs mt-6 opacity-75 tabular-nums"
+                        style={{ color: surface.textSecondary }}
+                      >
+                        Archived since {config.startDate}
+                      </p>
+                    )}
                   </motion.div>
                 </div>
               </motion.main>
@@ -718,18 +788,14 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                             backgroundColor: surface.subtleSurface,
                           }}
                         >
-                          <Heart
-                            className="w-7 h-7"
-                            style={{ color: surface.textAccent, fill: surface.textAccent }}
-                            aria-hidden="true"
-                          />
+                          {renderRelationIcon('w-7 h-7')}
                         </div>
                       </motion.div>
                       <p
                         className="text-xs font-mono mt-4 tabular-nums"
                         style={{ color: surface.textSecondary }}
                       >
-                        TIMELINE · {config.startDate}
+                        {pages.counter ? `TIMELINE · ${config.startDate}` : occasionLabel}
                       </p>
                     </div>
 
@@ -820,13 +886,22 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
           </PageTurnTransition>
         )}
 
-        {/* SCENE 2: INTERACTIVE SURPRISE REVEAL (4 DISTINCT EXPERIENCES) */}
+        {/* SCENE 2: INTERACTIVE SURPRISE REVEAL (6 DISTINCT EXPERIENCES) */}
         {phase === 'envelope' && pages.envelope && (
           <PageTurnTransition key="scene-envelope">
             {revealStyle === 'balloon-pop' ? (
               <BalloonPopScene
                 recipientName={recipientName}
                 relation={config.recipientRelation || 'special'}
+                sounds={config.sounds}
+                theme={theme}
+                font={font}
+                onComplete={() => setPhase('story')}
+              />
+            ) : revealStyle === 'star-constellation' ? (
+              <ConstellationScene
+                recipientName={recipientName}
+                relation={relation}
                 sounds={config.sounds}
                 theme={theme}
                 font={font}
@@ -840,7 +915,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                     ? 'Interactive 3D gift box'
                     : revealStyle === 'sky-lanterns'
                       ? 'Interactive 3D sky lanterns'
-                      : 'Interactive 3D love envelope'
+                      : revealStyle === 'cake-candles'
+                        ? 'Interactive 3D birthday cake'
+                        : 'Interactive 3D love envelope'
                 }
               >
                 <div className="absolute inset-0">
@@ -855,6 +932,12 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       theme={theme}
                       stage={lanternStage}
                       onLanternClick={handleLanternLight}
+                    />
+                  ) : revealStyle === 'cake-candles' ? (
+                    <BirthdayCakeScene
+                      theme={theme}
+                      stage={cakeStage}
+                      onCakeClick={handleCakeBlow}
                     />
                   ) : (
                     <EnvelopeTeddyScene
@@ -875,7 +958,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       ? giftStepCaption[giftStage]
                       : revealStyle === 'sky-lanterns'
                         ? lanternStepCaption[lanternStage]
-                        : envelopeStepCaption[envelopeStage]}
+                        : revealStyle === 'cake-candles'
+                          ? cakeStepCaption[cakeStage]
+                          : envelopeStepCaption[envelopeStage]}
                   </p>
                 </div>
 
@@ -885,7 +970,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                     ? giftStage
                     : revealStyle === 'sky-lanterns'
                       ? lanternStage
-                      : envelopeStage) === 'idle' ? (
+                      : revealStyle === 'cake-candles'
+                        ? cakeStage
+                        : envelopeStage) === 'idle' ? (
                     <button
                       type="button"
                       onClick={
@@ -893,7 +980,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                           ? handleGiftOpen
                           : revealStyle === 'sky-lanterns'
                             ? handleLanternLight
-                            : handleEnvelopeOpen
+                            : revealStyle === 'cake-candles'
+                              ? handleCakeBlow
+                              : handleEnvelopeOpen
                       }
                       className="px-7 py-3.5 rounded-2xl font-medium text-sm sm:text-base inline-flex items-center gap-2 transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
                       style={{
@@ -910,18 +999,23 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                           ? 'Unwrap Gift Box ♡'
                           : revealStyle === 'sky-lanterns'
                             ? 'Light & Release Lanterns ✨'
-                            : 'Open Envelope ♡'}
+                            : revealStyle === 'cake-candles'
+                              ? 'Blow Out Candles 🎂'
+                              : 'Open Envelope ♡'}
                       </span>
                     </button>
                   ) : (revealStyle === 'gift-box'
                       ? giftStage
                       : revealStyle === 'sky-lanterns'
                         ? lanternStage
-                        : envelopeStage) === 'ready' ? (
+                        : revealStyle === 'cake-candles'
+                          ? cakeStage
+                          : envelopeStage) === 'ready' ? (
                     <button
                       type="button"
                       onClick={() => {
                         clearSequenceTimers();
+                        setConfettiActive(false);
                         setPhase('story');
                       }}
                       className="px-7 py-3.5 rounded-2xl font-medium text-sm sm:text-base transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
@@ -959,8 +1053,12 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       <span>{recipientName ? `Dedicated to ${recipientName}` : 'Special Keepsake'}</span>
                       <span aria-hidden="true">·</span>
                       <span>{occasionLabel}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{config.startDate}</span>
+                      {pages.counter && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{config.startDate}</span>
+                        </>
+                      )}
                     </div>
                     <h1
                       className="font-semibold tracking-tight text-balance mb-5"
@@ -1357,11 +1455,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                           boxShadow: surface.cardShadow,
                         }}
                       >
-                        <Heart
-                          className="w-8 h-8 mx-auto mb-4"
-                          style={{ color: surface.textAccent, fill: surface.textAccent }}
-                          aria-hidden="true"
-                        />
+                        {renderRelationIcon('w-8 h-8 mx-auto mb-4')}
                         <h2
                           className="text-2xl font-semibold mb-2"
                           style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
@@ -1399,11 +1493,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                   boxShadow: surface.cardShadow,
                 }}
               >
-                <Heart
-                  className="w-8 h-8 mx-auto mb-4"
-                  style={{ color: surface.textAccent, fill: surface.textAccent }}
-                  aria-hidden="true"
-                />
+                {renderRelationIcon('w-8 h-8 mx-auto mb-4')}
                 <h2
                   className="text-2xl sm:text-3xl font-semibold mb-3 text-balance"
                   style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
@@ -1469,18 +1559,20 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                   backgroundColor: surface.subtleSurface,
                 }}
               >
-                <Heart
-                  className="w-7 h-7"
-                  style={{ color: surface.textAccent, fill: surface.textAccent }}
-                  aria-hidden="true"
-                />
+                {renderRelationIcon('w-7 h-7')}
               </div>
 
               <h3
                 className="text-2xl sm:text-3xl font-semibold mb-4 text-balance"
                 style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
               >
-                For Always ♡
+                {relation === 'brother' || relation === 'friend' || relation === 'sibling'
+                  ? 'Cheers To Always ✨'
+                  : relation === 'father' || relation === 'parents'
+                    ? 'With Gratitude Always 💛'
+                    : relation === 'mother'
+                      ? 'Forever Loved, Maa ♡'
+                      : 'For Always ♡'}
               </h3>
 
               <p

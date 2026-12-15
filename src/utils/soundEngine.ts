@@ -127,6 +127,8 @@ class SoundEngine {
       giftOpen: { freqs: [523.25, 659.25, 783.99, 1046.5, 1318.51], step: 0.065, dur: 1.0, type: 'triangle' },
       lanternLight: { freqs: [440, 523.25, 659.25, 987.77, 1318.51], step: 0.09, dur: 1.25, type: 'sine' },
       balloonPop: { freqs: [659.25, 987.77, 1318.51], step: 0.04, dur: 0.35, type: 'triangle' },
+      candleBlow: { freqs: [523.25, 659.25, 783.99, 1046.5, 1567.98], step: 0.075, dur: 1.15, type: 'sine' },
+      starConnect: { freqs: [659.25, 783.99, 987.77, 1318.51, 1567.98], step: 0.055, dur: 0.9, type: 'sine' },
       teddyReveal: { freqs: [587.33, 739.99, 880, 1174.66, 1479.98], step: 0.075, dur: 1.05, type: 'sine' },
       photoMemory: { freqs: [659.25, 880], step: 0.06, dur: 0.55, type: 'sine' },
       finalSurprise: { freqs: [523.25, 659.25, 783.99, 987.77, 1318.5], step: 0.09, dur: 1.3, type: 'sine' },

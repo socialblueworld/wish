@@ -19,10 +19,14 @@ export type OccasionId =
   | 'celebration';
 
 export type RecipientRelationId =
+  | 'brother'
+  | 'sister'
+  | 'father'
+  | 'mother'
+  | 'parents'
   | 'friend'
   | 'girlfriend'
   | 'boyfriend'
-  | 'parents'
   | 'sibling'
   | 'special';
 
@@ -32,7 +36,21 @@ export type PageDesignId =
   | 'scrapbook-polaroid'
   | 'minimal-bento';
 
-export type RevealStyleId = 'envelope' | 'gift-box' | 'sky-lanterns' | 'balloon-pop';
+export type RevealStyleId =
+  | 'envelope'
+  | 'gift-box'
+  | 'sky-lanterns'
+  | 'balloon-pop'
+  | 'cake-candles'
+  | 'star-constellation';
+
+export type AmbientEffectId =
+  | 'auto'
+  | 'hearts'
+  | 'fireflies'
+  | 'sakura'
+  | 'starlight'
+  | 'confetti';
 
 export type GalleryStyleId = 'carousel' | 'polaroid-stack';
 
@@ -42,6 +60,8 @@ export type SoundSlot =
   | 'giftOpen'
   | 'lanternLight'
   | 'balloonPop'
+  | 'candleBlow'
+  | 'starConnect'
   | 'teddyReveal'
   | 'photoMemory'
   | 'finalSurprise'
@@ -88,6 +108,8 @@ export interface SurpriseSounds {
   giftOpen?: string;
   lanternLight?: string;
   balloonPop?: string;
+  candleBlow?: string;
+  starConnect?: string;
   teddyReveal?: string;
   photoMemory?: string;
   finalSurprise?: string;
@@ -121,6 +143,7 @@ export interface SurpriseConfig {
   pageDesign: PageDesignId;
   occasion: OccasionId;
   revealStyle: RevealStyleId;
+  ambientEffect?: AmbientEffectId;
   galleryStyle: GalleryStyleId;
   startDate: string; // YYYY-MM-DD
   startTime: string; // HH:mm (24h, interpreted in Asia/Kolkata IST)

@@ -35,10 +35,14 @@ export function BalloonPopScene({
 
   const balloons: BalloonSpec[] = useMemo(() => {
     const wordSets: Record<RecipientRelationId, string[]> = {
+      brother: ['Brother', 'Backup', 'Legend', 'Respect', 'Always', 'Cheers!'],
+      sister: ['Best Sis', 'Sparkle', 'Chaos', 'Smile', 'Family', 'Bright'],
+      father: ['Papa', 'Strength', 'Guide', 'Respect', 'Grateful', 'Hero'],
+      mother: ['Maa', 'Warmth', 'Grace', 'Prayers', 'Home', 'Love'],
+      parents: ['Thankful', 'Blessings', 'Warmth', 'Home', 'Peace', 'Grateful'],
       friend: ['Cheers!', 'Bestie', 'Laughs', 'Always', 'Memories', 'Joy'],
       girlfriend: ['Adore', 'Always', 'Smile', 'Sweet', 'Forever', 'Yours'],
       boyfriend: ['Cheers', 'Always', 'Steady', 'Smile', 'Proud', 'Heart'],
-      parents: ['Thankful', 'Blessings', 'Warmth', 'Home', 'Peace', 'Grateful'],
       sibling: ['Legend', 'Chaos', 'Family', 'Cheers', 'Proud', 'Always'],
       special: ['Smile', 'Wish', 'Bright', 'Always', 'Moments', 'Joy'],
     };

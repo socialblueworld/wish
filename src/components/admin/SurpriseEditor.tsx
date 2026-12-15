@@ -32,6 +32,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import {
+  AMBIENT_EFFECTS,
   DEFAULT_DEMO_PHOTOS,
   DEFAULT_SURPRISE_CONFIG,
   FONTS,
@@ -45,6 +46,7 @@ import {
 } from '../../constants/themes';
 import { uploadMediaFile } from '../../services/dataService';
 import type {
+  AmbientEffectId,
   FontId,
   GalleryStyleId,
   OccasionId,
@@ -141,10 +143,12 @@ const SOUND_SLOTS: Array<{ key: SoundSlot; label: string; hint: string }> = [
   { key: 'giftOpen', label: '3. Gift Box Unwrapping', hint: 'Played when opening the 3D gift box' },
   { key: 'lanternLight', label: '4. Sky Lantern Wish Light', hint: 'Played when lighting sky lanterns' },
   { key: 'balloonPop', label: '5. Balloon Pop Party', hint: 'Played when tapping celebration balloons' },
-  { key: 'teddyReveal', label: '6. Keepsake & Scratch Reveal', hint: 'Played when keepsake or scratch note unlocks' },
-  { key: 'photoMemory', label: '7. Photo Memory Interaction', hint: 'Played when browsing or zooming photos' },
-  { key: 'finalSurprise', label: '8. Final Surprise Button', hint: 'Played when opening the final note' },
-  { key: 'keepSmile', label: '9. Keep This Smile Button', hint: 'Played when closing the final note' },
+  { key: 'candleBlow', label: '6. Birthday Cake Candles', hint: 'Played when blowing out 3D birthday candles' },
+  { key: 'starConnect', label: '7. Constellation Star Chime', hint: 'Played when connecting stars in the constellation' },
+  { key: 'teddyReveal', label: '8. Keepsake & Scratch Reveal', hint: 'Played when keepsake or scratch note unlocks' },
+  { key: 'photoMemory', label: '9. Photo Memory Interaction', hint: 'Played when browsing or zooming photos' },
+  { key: 'finalSurprise', label: '10. Final Surprise Button', hint: 'Played when opening the final note' },
+  { key: 'keepSmile', label: '11. Keep This Smile Button', hint: 'Played when closing the final note' },
 ];
 
 export function SurpriseEditor({
@@ -232,6 +236,7 @@ export function SurpriseEditor({
       occasion: preset.occasion,
       pageDesign: preset.pageDesign,
       revealStyle: preset.revealStyle,
+      ambientEffect: preset.ambientEffect,
       galleryStyle: preset.galleryStyle,
       theme: preset.theme,
       font: preset.font,
@@ -599,6 +604,8 @@ export function SurpriseEditor({
     'gift-box': '3D Gift Box Unwrap',
     'sky-lanterns': '3D Sky Lanterns',
     'balloon-pop': 'Balloon Pop Party',
+    'cake-candles': '3D Birthday Cake & Candles',
+    'star-constellation': 'Starlight Constellation',
   };
 
   const startingSceneLabel = config.pages.welcome
@@ -854,15 +861,43 @@ export function SurpriseEditor({
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-slate-800">
-                <h4 className="text-xs font-semibold text-slate-200 mb-3">
-                  Elapsed Counter Start (Asia/Kolkata IST)
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="pt-3 border-t border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div>
+                    <h4 className="text-xs font-semibold text-slate-200">
+                      Live Countdown / Elapsed Timer (Asia/Kolkata IST)
+                    </h4>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      {config.pages.counter
+                        ? 'Currently active on the public surprise page.'
+                        : 'Deactivated — timer and start date are hidden for visitors.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => togglePageVisibility('counter')}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      config.pages.counter
+                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
+                        : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                    }`}
+                  >
+                    <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{config.pages.counter ? 'Deactivate Timer' : 'Activate Timer'}</span>
+                  </button>
+                </div>
+
+                <div
+                  className={`grid grid-cols-1 sm:grid-cols-2 gap-4 transition-opacity ${
+                    config.pages.counter ? '' : 'opacity-45 pointer-events-none'
+                  }`}
+                >
                   <div>
                     <label className="block text-xs text-slate-400 mb-1.5">Start Date</label>
                     <input
                       type="date"
+                      disabled={!config.pages.counter}
                       value={config.startDate}
                       onChange={(e) => setConfig({ ...config, startDate: e.target.value })}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white tabular-nums focus:outline-none focus:border-rose-400"
@@ -872,15 +907,18 @@ export function SurpriseEditor({
                     <label className="block text-xs text-slate-400 mb-1.5">Start Time (IST)</label>
                     <input
                       type="time"
+                      disabled={!config.pages.counter}
                       value={config.startTime}
                       onChange={(e) => setConfig({ ...config, startTime: e.target.value })}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white tabular-nums focus:outline-none focus:border-rose-400"
                     />
                   </div>
                 </div>
-                <p className="text-xs text-slate-400 mt-2">
-                  Computed anchor: {formatISTDisplay(config.startDate, config.startTime)}
-                </p>
+                {config.pages.counter && (
+                  <p className="text-xs text-slate-400">
+                    Computed anchor: {formatISTDisplay(config.startDate, config.startTime)}
+                  </p>
+                )}
               </div>
 
               <div className="pt-3 border-t border-slate-800 space-y-3">
@@ -976,13 +1014,18 @@ export function SurpriseEditor({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div
+                className={`grid grid-cols-1 sm:grid-cols-2 gap-4 transition-opacity ${
+                  config.pages.counter ? '' : 'opacity-50'
+                }`}
+              >
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                    Counter Heading
+                    Counter Heading {!config.pages.counter && '(Timer Deactivated)'}
                   </label>
                   <input
                     type="text"
+                    disabled={!config.pages.counter}
                     value={config.timerHeading}
                     onChange={(e) => setConfig({ ...config, timerHeading: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-rose-400"
@@ -994,6 +1037,7 @@ export function SurpriseEditor({
                   </label>
                   <input
                     type="text"
+                    disabled={!config.pages.counter}
                     value={config.timerSubtitle}
                     onChange={(e) => setConfig({ ...config, timerSubtitle: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-rose-400"
@@ -1345,6 +1389,16 @@ export function SurpriseEditor({
                         title: 'Balloon Pop Celebration',
                         desc: 'Tap floating celebration balloons to pop wishes & confetti before the story.',
                       },
+                      {
+                        id: 'cake-candles',
+                        title: '3D Birthday Cake & Candles',
+                        desc: 'Interactive 3D frosted cake with flickering candles that blow out with a wish.',
+                      },
+                      {
+                        id: 'star-constellation',
+                        title: 'Starlight Constellation',
+                        desc: 'Connect glowing stars in the night sky to trace a luminous constellation.',
+                      },
                     ] as Array<{ id: RevealStyleId; title: string; desc: string }>
                   ).map((opt) => (
                     <button
@@ -1361,6 +1415,36 @@ export function SurpriseEditor({
                       <p className="text-xs text-slate-400 mt-1 leading-relaxed">{opt.desc}</p>
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-800">
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles className="w-4 h-4 text-rose-300" />
+                  <h3 className="text-sm font-semibold text-white">Animated Atmosphere & Particles</h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {(Object.keys(AMBIENT_EFFECTS) as AmbientEffectId[]).map((eid) => {
+                    const effect = AMBIENT_EFFECTS[eid];
+                    const selected = (config.ambientEffect || 'auto') === eid;
+                    return (
+                      <button
+                        key={eid}
+                        type="button"
+                        onClick={() => setConfig({ ...config, ambientEffect: eid })}
+                        className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                          selected
+                            ? 'border-rose-400 bg-slate-800/80'
+                            : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+                        }`}
+                      >
+                        <p className="text-sm font-medium text-white">{effect.name}</p>
+                        <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                          {effect.description}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1690,7 +1774,9 @@ export function SurpriseEditor({
                     >
                       02 // TIMER
                     </p>
-                    <p className="text-sm font-semibold tabular-nums">24d : 06h</p>
+                    <p className="text-sm font-semibold tabular-nums">
+                      {config.pages.counter ? '24d : 06h' : 'Timer Off'}
+                    </p>
                   </div>
                 </div>
               ) : previewSurface.designId === 'editorial-magazine' ? (
@@ -1708,7 +1794,9 @@ export function SurpriseEditor({
                     >
                       01 · Time
                     </p>
-                    <p className="text-xs font-semibold tabular-nums">Since {config.startDate}</p>
+                    <p className="text-xs font-semibold tabular-nums">
+                      {config.pages.counter ? `Since ${config.startDate}` : 'Timer Off'}
+                    </p>
                   </div>
                   <div
                     className="col-span-7 rounded-xl p-3 border"
