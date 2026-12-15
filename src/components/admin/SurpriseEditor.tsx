@@ -1579,84 +1579,213 @@ export function SurpriseEditor({
           {/* Live Design Studio Preview */}
           <div className="lg:col-span-5 rounded-2xl border border-slate-800 overflow-hidden shadow-xl sticky top-20">
             <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400">
-              <span>Story Page Preview</span>
+              <span>Live Cover & Page Preview</span>
               <span>
                 {PAGE_DESIGNS[config.pageDesign]?.name} · {previewTheme.name}
               </span>
             </div>
             <div
-              className="p-7 text-center space-y-5 transition-all duration-300"
+              className="p-6 space-y-4 transition-all duration-300"
               style={{
-                background: previewSurface.pageBg,
+                background:
+                  previewSurface.designId === 'minimal-bento'
+                    ? `linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px), ${previewSurface.pageBg}`
+                    : previewSurface.pageBg,
                 backgroundSize:
                   previewSurface.designId === 'scrapbook-polaroid'
                     ? '18px 18px, auto'
-                    : undefined,
+                    : previewSurface.designId === 'minimal-bento'
+                      ? '28px 28px, 28px 28px, auto'
+                      : undefined,
                 color: previewSurface.textPrimary,
                 fontFamily: previewFont.bodyFont,
               }}
             >
-              <p className="text-xs tracking-wide" style={{ color: previewSurface.textAccent }}>
-                {RECIPIENT_PRESETS[config.recipientRelation]?.label} · For{' '}
-                {recipientName || 'Someone Special'}
-              </p>
-              <h4
-                className="font-semibold text-balance leading-tight"
-                style={{
-                  fontFamily: previewFont.displayFont,
-                  fontSize: `calc(${previewTextSize.heroHeading} * 0.65)`,
-                  color: previewSurface.textPrimary,
-                }}
-              >
-                {config.welcomeHeading}
-              </h4>
-              <p
-                className="opacity-90"
-                style={{
-                  color: previewSurface.textSecondary,
-                  fontSize: previewTextSize.bodyText,
-                }}
-              >
-                {config.welcomeSubtitle}
-              </p>
-
               <div
-                className={`${previewSurface.radiusClass} p-4 border text-left`}
+                className={
+                  previewSurface.designId === 'editorial-magazine'
+                    ? 'border p-4 text-center space-y-2.5'
+                    : previewSurface.designId === 'scrapbook-polaroid'
+                      ? 'border border-dashed p-4 text-center space-y-2.5 -rotate-1 relative'
+                      : previewSurface.designId === 'minimal-bento'
+                        ? 'text-left space-y-2'
+                        : 'text-center space-y-2.5'
+                }
                 style={{
-                  backgroundColor: previewSurface.cardBg,
+                  backgroundColor:
+                    previewSurface.designId === 'editorial-magazine' ||
+                    previewSurface.designId === 'scrapbook-polaroid'
+                      ? previewSurface.cardBg
+                      : undefined,
                   borderColor: previewSurface.cardBorder,
-                  boxShadow: previewSurface.cardShadow,
-                  borderStyle:
-                    previewSurface.designId === 'scrapbook-polaroid' ? 'dashed' : 'solid',
+                  borderRadius:
+                    previewSurface.designId === 'scrapbook-polaroid' ? '12px' : undefined,
                 }}
               >
                 <p
-                  className="font-semibold text-sm mb-1"
+                  className="text-[11px] tracking-widest uppercase"
+                  style={{ color: previewSurface.textAccent }}
+                >
+                  {RECIPIENT_PRESETS[config.recipientRelation]?.label} · For{' '}
+                  {recipientName || 'Someone Special'}
+                </p>
+                <h4
+                  className="font-semibold text-balance leading-tight"
                   style={{
                     fontFamily: previewFont.displayFont,
+                    fontSize: `calc(${previewTextSize.heroHeading} * 0.56)`,
                     color: previewSurface.textPrimary,
                   }}
                 >
-                  {config.messageHeading}
-                </p>
+                  {config.welcomeHeading}
+                </h4>
                 <p
-                  className="text-xs leading-relaxed line-clamp-3"
-                  style={{ color: previewSurface.textSecondary }}
+                  className="opacity-90 text-xs"
+                  style={{
+                    color: previewSurface.textSecondary,
+                  }}
                 >
-                  {config.specialMessage}
+                  {config.welcomeSubtitle}
                 </p>
               </div>
 
-              <span
-                className="inline-block px-5 py-2.5 rounded-xl text-xs font-medium"
-                style={{
-                  background: previewTheme.buttonBg,
-                  color: previewTheme.buttonText,
-                  boxShadow: previewTheme.buttonGlow,
-                }}
-              >
-                {revealLabelMap[config.revealStyle || 'envelope']}
-              </span>
+              {previewSurface.designId === 'minimal-bento' ? (
+                <div className="grid grid-cols-12 gap-2.5 text-left">
+                  <div
+                    className="col-span-7 rounded-xl p-3 border"
+                    style={{
+                      backgroundColor: previewSurface.cardBg,
+                      borderColor: previewSurface.cardBorder,
+                    }}
+                  >
+                    <p
+                      className="text-[10px] font-mono mb-1"
+                      style={{ color: previewSurface.textAccent }}
+                    >
+                      01 // LETTER
+                    </p>
+                    <p
+                      className="font-semibold text-xs mb-1 truncate"
+                      style={{ fontFamily: previewFont.displayFont }}
+                    >
+                      {config.messageHeading}
+                    </p>
+                    <p
+                      className="text-[11px] line-clamp-2"
+                      style={{ color: previewSurface.textSecondary }}
+                    >
+                      {config.specialMessage}
+                    </p>
+                  </div>
+                  <div
+                    className="col-span-5 rounded-xl p-3 border flex flex-col justify-between"
+                    style={{
+                      backgroundColor: previewSurface.cardBg,
+                      borderColor: previewSurface.cardBorder,
+                    }}
+                  >
+                    <p
+                      className="text-[10px] font-mono"
+                      style={{ color: previewSurface.textAccent }}
+                    >
+                      02 // TIMER
+                    </p>
+                    <p className="text-sm font-semibold tabular-nums">24d : 06h</p>
+                  </div>
+                </div>
+              ) : previewSurface.designId === 'editorial-magazine' ? (
+                <div className="grid grid-cols-12 gap-2.5 text-left">
+                  <div
+                    className="col-span-5 rounded-xl p-3 border"
+                    style={{
+                      backgroundColor: previewSurface.cardBg,
+                      borderColor: previewSurface.cardBorder,
+                    }}
+                  >
+                    <p
+                      className="text-[10px] tracking-widest uppercase mb-1"
+                      style={{ color: previewSurface.textAccent }}
+                    >
+                      01 · Time
+                    </p>
+                    <p className="text-xs font-semibold tabular-nums">Since {config.startDate}</p>
+                  </div>
+                  <div
+                    className="col-span-7 rounded-xl p-3 border"
+                    style={{
+                      backgroundColor: previewSurface.cardBg,
+                      borderColor: previewSurface.cardBorder,
+                    }}
+                  >
+                    <p
+                      className="text-[10px] tracking-widest uppercase mb-1"
+                      style={{ color: previewSurface.textAccent }}
+                    >
+                      02 · Letter
+                    </p>
+                    <p
+                      className="text-[11px] line-clamp-2"
+                      style={{ color: previewSurface.textSecondary }}
+                    >
+                      {config.specialMessage}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className={`${previewSurface.radiusClass} p-4 border text-left ${
+                    previewSurface.designId === 'scrapbook-polaroid' ? 'rotate-[0.6deg]' : ''
+                  }`}
+                  style={{
+                    backgroundColor: previewSurface.cardBg,
+                    borderColor: previewSurface.cardBorder,
+                    boxShadow: previewSurface.cardShadow,
+                    borderStyle:
+                      previewSurface.designId === 'scrapbook-polaroid' ? 'dashed' : 'solid',
+                    backgroundImage:
+                      previewSurface.designId === 'scrapbook-polaroid'
+                        ? 'repeating-linear-gradient(transparent, transparent 19px, rgba(139, 108, 86, 0.14) 20px)'
+                        : undefined,
+                  }}
+                >
+                  <p
+                    className="font-semibold text-sm mb-1"
+                    style={{
+                      fontFamily: previewFont.displayFont,
+                      color: previewSurface.textPrimary,
+                    }}
+                  >
+                    {config.messageHeading}
+                  </p>
+                  <p
+                    className="text-xs leading-relaxed line-clamp-3"
+                    style={{ color: previewSurface.textSecondary }}
+                  >
+                    {config.specialMessage}
+                  </p>
+                </div>
+              )}
+
+              <div className="text-center pt-1">
+                <span
+                  className="inline-block px-5 py-2.5 rounded-xl text-xs font-medium"
+                  style={
+                    previewSurface.isLightPaper
+                      ? {
+                          background: previewSurface.textPrimary,
+                          color: '#FAF6F0',
+                          boxShadow: previewSurface.cardShadow,
+                        }
+                      : {
+                          background: previewTheme.buttonBg,
+                          color: previewTheme.buttonText,
+                          boxShadow: previewTheme.buttonGlow,
+                        }
+                  }
+                >
+                  {revealLabelMap[config.revealStyle || 'envelope']}
+                </span>
+              </div>
             </div>
           </div>
         </div>

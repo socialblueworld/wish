@@ -159,7 +159,7 @@ export async function fetchPublicSurprise(slug: string | null): Promise<Surprise
     if (slug) {
       query = query.eq('slug', slug.toLowerCase());
     } else {
-      query = query.order('created_at', { ascending: true }).limit(1);
+      query = query.order('updated_at', { ascending: false }).limit(1);
     }
 
     const { data, error } = await query;

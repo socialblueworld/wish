@@ -121,22 +121,27 @@ function getSeedSurprises(): DbSchema {
         createdAt: now,
         updatedAt: now,
         config: {
+          recipientRelation: 'parents',
+          pageDesign: 'editorial-magazine',
+          occasion: 'gratitude',
+          revealStyle: 'sky-lanterns',
+          galleryStyle: 'carousel',
           startDate: '2026-11-23',
           startTime: '06:52',
           timezone: 'Asia/Kolkata',
-          welcomeHeading: 'Hey, Beautiful! ♡',
-          welcomeSubtitle: 'A little surprise, made just for you.',
-          enterButtonText: 'Can you enter your surprise?',
-          timerHeading: 'Our Story Started Here ✨',
-          timerSubtitle: 'Every second holds a memory.',
-          messageHeading: 'A Little Message For You 💌',
+          welcomeHeading: 'With Endless Gratitude ✨',
+          welcomeSubtitle: 'A small keepsake for everything you have given with quiet love.',
+          enterButtonText: 'Open your keepsake',
+          timerHeading: 'Every Moment Cherished ✨',
+          timerSubtitle: 'Thank you for being our steady anchor.',
+          messageHeading: 'Thank You For Everything 💛',
           specialMessage:
             'Some moments arrive softly and stay forever. Here is to every quiet laugh, late-night talk, and sunlit morning ahead of us.',
-          finalButtonText: 'Keep this smile ♡',
+          finalButtonText: 'Always Grateful ✨',
           finalNote:
             'May this little page always remind you how deeply appreciated you are.',
-          theme: 'dreamy-lavender',
-          font: 'dreamy',
+          theme: 'warm-ivory-gold',
+          font: 'elegant',
           textSize: 'medium',
           sounds: {
             bgMusicVolume: 0.35,
@@ -363,7 +368,12 @@ async function startServer() {
     if (slug) {
       found = db.surprises.find((item) => item.slug === slug);
     } else {
-      found = db.surprises.find((item) => item.isActive);
+      found = [...db.surprises]
+        .filter((item) => item.isActive)
+        .sort(
+          (a, b) =>
+            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        )[0];
     }
 
     if (!found || !found.isActive) {

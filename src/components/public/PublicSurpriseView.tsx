@@ -255,105 +255,167 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
   const isBentoDesign = surface.designId === 'minimal-bento';
   const isEditorialDesign = surface.designId === 'editorial-magazine';
   const isScrapbookDesign = surface.designId === 'scrapbook-polaroid';
+  const bentoGridBg =
+    'linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)';
 
-  const renderPersonalMessageCard = (compact = false) => (
-    <ParallaxCard
-      tiltMax={2.8}
-      shiftMax={5}
-      glareOpacity={surface.isLightPaper ? 0.02 : 0.07}
-      className={`relative ${surface.radiusClass} ${
-        compact ? 'p-6 sm:p-8 h-full flex flex-col justify-center' : 'p-7 sm:p-12'
-      } border text-center overflow-hidden`}
-      style={{
-        backgroundColor: surface.cardBg,
-        borderColor: surface.cardBorder,
+  const primaryCtaStyle = surface.isLightPaper
+    ? {
+        background: surface.textPrimary,
+        color: '#FAF6F0',
         boxShadow: surface.cardShadow,
-        borderStyle: isScrapbookDesign ? 'dashed' : 'solid',
-        backgroundImage: isScrapbookDesign
-          ? 'repeating-linear-gradient(transparent, transparent 31px, rgba(139, 108, 86, 0.14) 32px)'
-          : undefined,
-      }}
-    >
-      {isScrapbookDesign && (
-        <span
-          aria-hidden="true"
-          className="absolute -top-2 left-1/2 -translate-x-1/2 w-20 h-5 rotate-[-1.5deg] opacity-75"
-          style={{ backgroundColor: 'rgba(217, 179, 130, 0.55)' }}
-        />
-      )}
+      }
+    : {
+        background: theme.buttonBg,
+        color: theme.buttonText,
+        boxShadow: theme.buttonGlow,
+      };
 
-      <div className="flex justify-center mb-5">
-        <motion.div
-          animate={{ scale: [1, 1.12, 1] }}
-          transition={{
-            repeat: Infinity,
-            duration: 2.6,
-            ease: 'easeInOut',
-          }}
-          className="w-11 h-11 rounded-2xl flex items-center justify-center border"
-          style={{
-            borderColor: surface.cardBorder,
-            backgroundColor: surface.subtleSurface,
-          }}
-        >
-          <Heart
-            className="w-5 h-5"
-            style={{ color: surface.textAccent, fill: surface.textAccent }}
-            aria-hidden="true"
-          />
-        </motion.div>
-      </div>
+  const renderPersonalMessageCard = (compact = false) => {
+    const paragraphs = config.specialMessage
+      .split('\n')
+      .filter((p) => p.trim().length > 0);
+    const alignLeft = isEditorialDesign || isScrapbookDesign;
 
-      <h2
-        className="font-semibold tracking-tight text-balance mb-5"
+    return (
+      <ParallaxCard
+        tiltMax={isEditorialDesign ? 1.4 : 2.8}
+        shiftMax={4}
+        glareOpacity={surface.isLightPaper ? 0.02 : 0.07}
+        className={`relative ${surface.radiusClass} ${
+          compact ? 'p-6 sm:p-8 h-full flex flex-col justify-center' : 'p-7 sm:p-11'
+        } border ${alignLeft ? 'text-left' : 'text-center'} overflow-hidden`}
         style={{
-          fontFamily: font.displayFont,
-          fontSize: compact ? 'clamp(1.45rem, 2.8vw, 2rem)' : textSize.sectionHeading,
-          color: surface.textPrimary,
+          backgroundColor: surface.cardBg,
+          borderColor: surface.cardBorder,
+          boxShadow: surface.cardShadow,
+          borderStyle: isScrapbookDesign ? 'dashed' : 'solid',
+          backgroundImage: isScrapbookDesign
+            ? 'repeating-linear-gradient(transparent, transparent 31px, rgba(139, 108, 86, 0.14) 32px)'
+            : undefined,
         }}
       >
-        {config.messageHeading}
-      </h2>
+        {isScrapbookDesign && (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute -top-2 left-1/2 -translate-x-1/2 w-24 h-5 rotate-[-1.5deg] opacity-80"
+              style={{ backgroundColor: 'rgba(217, 179, 130, 0.58)' }}
+            />
+            <span
+              aria-hidden="true"
+              className="hidden sm:block absolute top-0 bottom-0 left-9 w-px opacity-45"
+              style={{ backgroundColor: surface.textAccent }}
+            />
+          </>
+        )}
 
-      <div
-        className="space-y-4 leading-relaxed max-w-xl mx-auto"
-        style={{
-          fontFamily: font.bodyFont,
-          fontSize: textSize.bodyText,
-          color: surface.textSecondary,
-        }}
-      >
-        {config.specialMessage
-          .split('\n')
-          .filter((p) => p.trim().length > 0)
-          .map((paragraph, idx) => (
-            <motion.p
-              key={idx}
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.12 * idx }}
+        <div className={isScrapbookDesign ? 'sm:pl-6' : ''}>
+          {isEditorialDesign ? (
+            <div
+              className="flex items-center justify-between gap-3 pb-4 mb-5 border-b"
+              style={{ borderColor: surface.dividerColor }}
             >
-              {paragraph}
-            </motion.p>
-          ))}
-      </div>
-    </ParallaxCard>
-  );
+              <span
+                className="text-xs tracking-widest uppercase font-medium"
+                style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
+              >
+                02 · Personal Letter
+              </span>
+              <Heart
+                className="w-4 h-4 shrink-0"
+                style={{ color: surface.textAccent, fill: surface.textAccent }}
+                aria-hidden="true"
+              />
+            </div>
+          ) : (
+            <div className={`flex ${alignLeft ? 'justify-start' : 'justify-center'} mb-5`}>
+              <motion.div
+                animate={{ scale: [1, 1.1, 1] }}
+                transition={{
+                  repeat: Infinity,
+                  duration: 2.6,
+                  ease: 'easeInOut',
+                }}
+                className="w-11 h-11 rounded-2xl flex items-center justify-center border"
+                style={{
+                  borderColor: surface.cardBorder,
+                  backgroundColor: surface.subtleSurface,
+                }}
+              >
+                <Heart
+                  className="w-5 h-5"
+                  style={{ color: surface.textAccent, fill: surface.textAccent }}
+                  aria-hidden="true"
+                />
+              </motion.div>
+            </div>
+          )}
 
-  const rootStyle =
-    phase === 'story'
-      ? {
-          background: surface.pageBg,
-          backgroundSize: isScrapbookDesign ? '22px 22px, auto' : undefined,
-          color: surface.textPrimary,
-          fontFamily: font.bodyFont,
-        }
-      : {
-          background: theme.bgGradient,
-          color: theme.textPrimary,
-          fontFamily: font.bodyFont,
-        };
+          <h2
+            className="font-semibold tracking-tight text-balance mb-5"
+            style={{
+              fontFamily: font.displayFont,
+              fontSize: compact ? 'clamp(1.45rem, 2.8vw, 2rem)' : textSize.sectionHeading,
+              color: surface.textPrimary,
+            }}
+          >
+            {config.messageHeading}
+          </h2>
+
+          <div
+            className={`space-y-4 leading-relaxed ${alignLeft ? 'max-w-none' : 'max-w-xl mx-auto'}`}
+            style={{
+              fontFamily: font.bodyFont,
+              fontSize: textSize.bodyText,
+              color: surface.textSecondary,
+            }}
+          >
+            {paragraphs.map((paragraph, idx) => (
+              <motion.p
+                key={idx}
+                initial={{ opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.6, delay: 0.12 * idx }}
+                className={
+                  isEditorialDesign && idx === 0
+                    ? 'first-letter:text-5xl first-letter:font-semibold first-letter:float-left first-letter:mr-3 first-letter:leading-[0.88]'
+                    : undefined
+                }
+                style={
+                  isEditorialDesign && idx === 0
+                    ? { fontFamily: font.bodyFont }
+                    : undefined
+                }
+              >
+                {paragraph}
+              </motion.p>
+            ))}
+          </div>
+        </div>
+      </ParallaxCard>
+    );
+  };
+
+  const usesSurfaceBackdrop = phase !== 'envelope';
+  const rootStyle = usesSurfaceBackdrop
+    ? {
+        background: isBentoDesign
+          ? `${bentoGridBg}, ${surface.pageBg}`
+          : surface.pageBg,
+        backgroundSize: isScrapbookDesign
+          ? '22px 22px, auto'
+          : isBentoDesign
+            ? '48px 48px, 48px 48px, auto'
+            : undefined,
+        color: surface.textPrimary,
+        fontFamily: font.bodyFont,
+      }
+    : {
+        background: theme.bgGradient,
+        color: theme.textPrimary,
+        fontFamily: font.bodyFont,
+      };
 
   return (
     <div
@@ -363,7 +425,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
       <SoundControlBar
         theme={theme}
         surface={surface}
-        useLightSurface={phase === 'story' && isStoryLightPaper}
+        useLightSurface={phase !== 'envelope' && isStoryLightPaper}
         hasInteracted={
           (hasInteracted || phase === 'story') && phase !== 'exited' && phase !== 'lock'
         }
@@ -378,6 +440,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
               recipientName={recipientName}
               lockConfig={config.secretLock}
               theme={theme}
+              surface={surface}
               font={font}
               textSize={textSize}
               onUnlock={handleUnlock}
@@ -385,76 +448,375 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
           </PageTurnTransition>
         )}
 
-        {/* SCENE 1: CINEMATIC WELCOME SCREEN */}
+        {/* SCENE 1: DISTINCT WELCOME COVER PER PAGE DESIGN */}
         {phase === 'welcome' && pages.welcome && (
           <PageTurnTransition key="scene-welcome">
-            <motion.main
-              initial={{ opacity: 0 }}
-              animate={{ opacity: isLeavingWelcome ? 0 : 1 }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="relative min-h-screen w-full flex flex-col items-center justify-between px-6 py-10 sm:py-14 overflow-hidden"
-            >
-              <WelcomeHeartCanvas theme={theme} isTransitioningOut={isLeavingWelcome} />
-
-              {/* Top greeting */}
-              <div className="relative z-10 text-center pt-2">
-                {recipientName && (
-                  <p
-                    className="text-sm sm:text-base tracking-wide opacity-90"
-                    style={{ color: theme.textAccent, fontFamily: font.bodyFont }}
+            {isEditorialDesign ? (
+              /* EDITORIAL MONOGRAPH COVER — ARCHIVAL MAGAZINE EDITION */
+              <motion.main
+                initial={{ opacity: 0 }}
+                animate={{ opacity: isLeavingWelcome ? 0 : 1 }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                className="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-8"
+              >
+                <div
+                  className="w-full max-w-4xl min-h-[84vh] border flex flex-col justify-between p-6 sm:p-12 md:p-16 relative"
+                  style={{
+                    backgroundColor: surface.cardBg,
+                    borderColor: surface.cardBorder,
+                    boxShadow: surface.cardShadow,
+                  }}
+                >
+                  {/* Top Editorial Masthead */}
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 pb-5 border-b text-xs tracking-widest uppercase"
+                    style={{ borderColor: surface.dividerColor, color: surface.textAccent }}
                   >
-                    For {recipientName} · {occasionLabel}
-                  </p>
-                )}
-              </div>
+                    <span>Keepsake Edition · {occasionLabel}</span>
+                    <span className="tabular-nums">{config.startDate}</span>
+                  </div>
 
-              {/* Bottom-center clean semantic overlay leaving 3D focal object unobstructed */}
-              <div className="relative z-10 max-w-2xl w-full mx-auto text-center pb-4 sm:pb-8 mt-auto pt-56 sm:pt-64">
-                <motion.h1
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.8, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                  className="font-semibold tracking-tight text-balance mb-3 drop-shadow-md"
-                  style={{
-                    fontFamily: font.displayFont,
-                    fontSize: textSize.heroHeading,
-                    color: theme.textPrimary,
-                  }}
-                >
-                  {config.welcomeHeading}
-                </motion.h1>
+                  {/* Center Editorial Cover Typography */}
+                  <div className="my-auto py-12 text-center max-w-2xl mx-auto">
+                    {recipientName && (
+                      <p
+                        className="text-xs sm:text-sm tracking-widest uppercase mb-4"
+                        style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
+                      >
+                        Prepared Exclusively For {recipientName}
+                      </p>
+                    )}
 
-                <motion.p
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.8, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                  className="mb-8 opacity-90 max-w-lg mx-auto"
-                  style={{
-                    fontFamily: font.bodyFont,
-                    fontSize: textSize.bodyText,
-                    color: theme.textSecondary,
-                  }}
-                >
-                  {config.welcomeSubtitle}
-                </motion.p>
+                    <h1
+                      className="font-semibold tracking-tight text-balance mb-6 leading-[1.05]"
+                      style={{
+                        fontFamily: font.displayFont,
+                        fontSize: 'clamp(2.6rem, 6vw, 4.75rem)',
+                        color: surface.textPrimary,
+                      }}
+                    >
+                      {config.welcomeHeading}
+                    </h1>
 
-                <motion.button
-                  type="button"
-                  onClick={handleEnterSurprise}
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.96 }}
-                  className="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl font-medium text-base sm:text-lg transition-shadow focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
-                  style={{
-                    background: theme.buttonBg,
-                    color: theme.buttonText,
-                    boxShadow: theme.buttonGlow,
-                  }}
-                >
-                  <Sparkles className="w-5 h-5" aria-hidden="true" />
-                  <span>{config.enterButtonText}</span>
-                </motion.button>
-              </div>
-            </motion.main>
+                    <div className="flex items-center justify-center gap-4 mb-6">
+                      <span
+                        className="h-px w-16"
+                        style={{ backgroundColor: surface.dividerColor }}
+                      />
+                      <Heart
+                        className="w-4 h-4"
+                        style={{ color: surface.textAccent, fill: surface.textAccent }}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className="h-px w-16"
+                        style={{ backgroundColor: surface.dividerColor }}
+                      />
+                    </div>
+
+                    <p
+                      className="leading-relaxed max-w-lg mx-auto mb-10"
+                      style={{
+                        fontFamily: font.bodyFont,
+                        fontSize: textSize.bodyText,
+                        color: surface.textSecondary,
+                      }}
+                    >
+                      {config.welcomeSubtitle}
+                    </p>
+
+                    <motion.button
+                      type="button"
+                      onClick={handleEnterSurprise}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.97 }}
+                      className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-xl font-medium text-sm sm:text-base transition-shadow cursor-pointer"
+                      style={primaryCtaStyle}
+                    >
+                      <Sparkles className="w-4 h-4" aria-hidden="true" />
+                      <span>{config.enterButtonText}</span>
+                    </motion.button>
+                  </div>
+
+                  {/* Bottom Editorial Colophon */}
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 pt-5 border-t text-xs"
+                    style={{ borderColor: surface.dividerColor, color: surface.textSecondary }}
+                  >
+                    <span>{surprise.title || 'Private Monograph'}</span>
+                    <span>Tap above to turn the cover page</span>
+                  </div>
+                </div>
+              </motion.main>
+            ) : isScrapbookDesign ? (
+              /* SCRAPBOOK JOURNAL COVER — HANDMADE TAPED KRAFT BOOKLET */
+              <motion.main
+                initial={{ opacity: 0 }}
+                animate={{ opacity: isLeavingWelcome ? 0 : 1 }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                className="relative min-h-screen w-full flex items-center justify-center px-5 py-12"
+              >
+                <div className="relative max-w-2xl w-full">
+                  {/* Layered kraft backing card */}
+                  <div
+                    aria-hidden="true"
+                    className="hidden sm:block absolute inset-0 rounded-2xl border rotate-[2.2deg] translate-y-2"
+                    style={{
+                      backgroundColor: '#EFE4D4',
+                      borderColor: surface.cardBorder,
+                    }}
+                  />
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 18, rotate: -1 }}
+                    animate={{ opacity: 1, y: 0, rotate: -0.8 }}
+                    transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                    className="relative rounded-2xl border p-8 sm:p-12 text-center"
+                    style={{
+                      backgroundColor: surface.cardBg,
+                      borderColor: surface.cardBorder,
+                      borderStyle: 'dashed',
+                      boxShadow: surface.cardShadow,
+                    }}
+                  >
+                    {/* Diagonal Washi Tape Strips */}
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-3 left-8 w-20 h-6 -rotate-6 opacity-85"
+                      style={{ backgroundColor: 'rgba(217, 179, 130, 0.65)' }}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-3 right-8 w-20 h-6 rotate-6 opacity-85"
+                      style={{ backgroundColor: 'rgba(217, 179, 130, 0.65)' }}
+                    />
+
+                    <p
+                      className="text-xs sm:text-sm tracking-wide mb-3"
+                      style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
+                    >
+                      {recipientName
+                        ? `Handmade Scrapbook for ${recipientName} · ${occasionLabel}`
+                        : `Handmade Keepsake · ${occasionLabel}`}
+                    </p>
+
+                    <h1
+                      className="font-semibold tracking-tight text-balance mb-4"
+                      style={{
+                        fontFamily: font.displayFont,
+                        fontSize: textSize.heroHeading,
+                        color: surface.textPrimary,
+                      }}
+                    >
+                      {config.welcomeHeading}
+                    </h1>
+
+                    <p
+                      className="leading-relaxed max-w-md mx-auto mb-8"
+                      style={{
+                        fontFamily: font.bodyFont,
+                        fontSize: textSize.bodyText,
+                        color: surface.textSecondary,
+                      }}
+                    >
+                      {config.welcomeSubtitle}
+                    </p>
+
+                    <motion.button
+                      type="button"
+                      onClick={handleEnterSurprise}
+                      whileHover={{ scale: 1.03, rotate: 0.8 }}
+                      whileTap={{ scale: 0.96 }}
+                      className="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl font-medium text-base cursor-pointer"
+                      style={primaryCtaStyle}
+                    >
+                      <Sparkles className="w-5 h-5" aria-hidden="true" />
+                      <span>{config.enterButtonText}</span>
+                    </motion.button>
+
+                    <p
+                      className="text-xs mt-6 opacity-75 tabular-nums"
+                      style={{ color: surface.textSecondary }}
+                    >
+                      Archived since {config.startDate}
+                    </p>
+                  </motion.div>
+                </div>
+              </motion.main>
+            ) : isBentoDesign ? (
+              /* ARCHITECTURAL BENTO COVER — DARK STUDIO SPLIT GRID */
+              <motion.main
+                initial={{ opacity: 0 }}
+                animate={{ opacity: isLeavingWelcome ? 0 : 1 }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                className="relative min-h-screen w-full flex items-center justify-center px-4 sm:px-8 py-12"
+              >
+                <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                  <div
+                    className="lg:col-span-7 rounded-2xl border p-8 sm:p-11 flex flex-col justify-between text-left"
+                    style={{
+                      backgroundColor: surface.cardBg,
+                      borderColor: surface.cardBorder,
+                      boxShadow: surface.cardShadow,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-widest mb-8">
+                      <span style={{ color: surface.textAccent }}>00 // WELCOME</span>
+                      <span style={{ color: surface.textSecondary }}>{occasionLabel}</span>
+                    </div>
+
+                    <div>
+                      {recipientName && (
+                        <p
+                          className="text-sm mb-2 font-medium"
+                          style={{ color: surface.textAccent }}
+                        >
+                          Dedicated to {recipientName}
+                        </p>
+                      )}
+                      <h1
+                        className="font-semibold tracking-tight text-balance mb-4"
+                        style={{
+                          fontFamily: font.displayFont,
+                          fontSize: textSize.heroHeading,
+                          color: surface.textPrimary,
+                        }}
+                      >
+                        {config.welcomeHeading}
+                      </h1>
+                      <p
+                        className="leading-relaxed max-w-lg"
+                        style={{
+                          fontFamily: font.bodyFont,
+                          fontSize: textSize.bodyText,
+                          color: surface.textSecondary,
+                        }}
+                      >
+                        {config.welcomeSubtitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-5 flex flex-col gap-5">
+                    <div
+                      className="flex-1 rounded-2xl border p-7 flex flex-col items-center justify-center text-center relative overflow-hidden min-h-[210px]"
+                      style={{
+                        backgroundColor: surface.cardBg,
+                        borderColor: surface.cardBorder,
+                      }}
+                    >
+                      <motion.div
+                        animate={{ rotate: 360 }}
+                        transition={{ repeat: Infinity, duration: 22, ease: 'linear' }}
+                        className="w-28 h-28 rounded-full border border-dashed flex items-center justify-center"
+                        style={{ borderColor: surface.textAccent }}
+                      >
+                        <div
+                          className="w-16 h-16 rounded-2xl border flex items-center justify-center"
+                          style={{
+                            borderColor: surface.cardBorder,
+                            backgroundColor: surface.subtleSurface,
+                          }}
+                        >
+                          <Heart
+                            className="w-7 h-7"
+                            style={{ color: surface.textAccent, fill: surface.textAccent }}
+                            aria-hidden="true"
+                          />
+                        </div>
+                      </motion.div>
+                      <p
+                        className="text-xs font-mono mt-4 tabular-nums"
+                        style={{ color: surface.textSecondary }}
+                      >
+                        TIMELINE · {config.startDate}
+                      </p>
+                    </div>
+
+                    <motion.button
+                      type="button"
+                      onClick={handleEnterSurprise}
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.97 }}
+                      className="w-full py-5 px-6 rounded-2xl font-medium text-base inline-flex items-center justify-center gap-2.5 cursor-pointer"
+                      style={primaryCtaStyle}
+                    >
+                      <Sparkles className="w-5 h-5" aria-hidden="true" />
+                      <span>{config.enterButtonText}</span>
+                    </motion.button>
+                  </div>
+                </div>
+              </motion.main>
+            ) : (
+              /* VELVET GLOW COVER — 3D FLOATING CRYSTAL HEART */
+              <motion.main
+                initial={{ opacity: 0 }}
+                animate={{ opacity: isLeavingWelcome ? 0 : 1 }}
+                transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                className="relative min-h-screen w-full flex flex-col items-center justify-between px-6 py-10 sm:py-14 overflow-hidden"
+              >
+                <WelcomeHeartCanvas theme={theme} isTransitioningOut={isLeavingWelcome} />
+
+                {/* Top greeting */}
+                <div className="relative z-10 text-center pt-2">
+                  {recipientName && (
+                    <p
+                      className="text-sm sm:text-base tracking-wide opacity-90"
+                      style={{ color: theme.textAccent, fontFamily: font.bodyFont }}
+                    >
+                      For {recipientName} · {occasionLabel}
+                    </p>
+                  )}
+                </div>
+
+                {/* Bottom-center clean semantic overlay leaving 3D focal object unobstructed */}
+                <div className="relative z-10 max-w-2xl w-full mx-auto text-center pb-4 sm:pb-8 mt-auto pt-56 sm:pt-64">
+                  <motion.h1
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.8, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                    className="font-semibold tracking-tight text-balance mb-3 drop-shadow-md"
+                    style={{
+                      fontFamily: font.displayFont,
+                      fontSize: textSize.heroHeading,
+                      color: theme.textPrimary,
+                    }}
+                  >
+                    {config.welcomeHeading}
+                  </motion.h1>
+
+                  <motion.p
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.8, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                    className="mb-8 opacity-90 max-w-lg mx-auto"
+                    style={{
+                      fontFamily: font.bodyFont,
+                      fontSize: textSize.bodyText,
+                      color: theme.textSecondary,
+                    }}
+                  >
+                    {config.welcomeSubtitle}
+                  </motion.p>
+
+                  <motion.button
+                    type="button"
+                    onClick={handleEnterSurprise}
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.96 }}
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-2xl font-medium text-base sm:text-lg transition-shadow focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
+                    style={{
+                      background: theme.buttonBg,
+                      color: theme.buttonText,
+                      boxShadow: theme.buttonGlow,
+                    }}
+                  >
+                    <Sparkles className="w-5 h-5" aria-hidden="true" />
+                    <span>{config.enterButtonText}</span>
+                  </motion.button>
+                </div>
+              </motion.main>
+            )}
           </PageTurnTransition>
         )}
 
@@ -587,11 +949,11 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
               )}
 
               <div className="relative z-10 pt-8 sm:pt-14">
-                {/* Editorial Monograph Masthead (for Editorial Paper & Scrapbook Designs) */}
+                {/* Editorial & Scrapbook Mastheads */}
                 {(isEditorialDesign || isScrapbookDesign) && (
-                  <header className="max-w-4xl mx-auto px-4 sm:px-6 pt-4 pb-6 text-center">
+                  <header className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 text-center">
                     <div
-                      className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs tracking-wide mb-3"
+                      className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs tracking-widest uppercase mb-3"
                       style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
                     >
                       <span>{recipientName ? `Dedicated to ${recipientName}` : 'Special Keepsake'}</span>
@@ -611,25 +973,29 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       {surprise.title || config.welcomeHeading}
                     </h1>
                     <div
-                      className="h-px max-w-sm mx-auto"
+                      className="h-px max-w-md mx-auto"
                       style={{ backgroundColor: surface.dividerColor }}
                     />
                   </header>
                 )}
 
                 {isBentoDesign ? (
-                  /* ARCHITECTURAL BENTO DESIGN LAYOUT */
+                  /* 1. ARCHITECTURAL BENTO DESIGN LAYOUT */
                   <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 space-y-6">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b" style={{ borderColor: surface.dividerColor }}>
+                    <div
+                      className="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b"
+                      style={{ borderColor: surface.dividerColor }}
+                    >
                       <h1
                         className="text-2xl sm:text-3xl font-semibold tracking-tight"
                         style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
                       >
-                        {surprise.title || (recipientName ? `For ${recipientName}` : config.welcomeHeading)}
+                        {surprise.title ||
+                          (recipientName ? `For ${recipientName}` : config.welcomeHeading)}
                       </h1>
                       <span
-                        className="text-xs sm:text-sm"
-                        style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
+                        className="text-xs sm:text-sm font-mono"
+                        style={{ color: surface.textAccent }}
                       >
                         {recipientName ? `${recipientName} · ` : ''}
                         {occasionLabel}
@@ -705,8 +1071,155 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       </div>
                     )}
                   </div>
+                ) : isEditorialDesign ? (
+                  /* 2. EDITORIAL MONOGRAPH — ASYMMETRIC 2-COLUMN MAGAZINE SPREAD */
+                  <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+                    {(pages.counter || pages.message || hasScratchCard || hasVoiceCard) && (
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                        {(pages.counter || hasScratchCard) && (
+                          <div
+                            className={`${
+                              pages.message || hasVoiceCard ? 'lg:col-span-5' : 'lg:col-span-12'
+                            } space-y-6`}
+                          >
+                            {pages.counter && (
+                              <div
+                                className="rounded-2xl border p-6 sm:p-7"
+                                style={{
+                                  backgroundColor: surface.cardBg,
+                                  borderColor: surface.cardBorder,
+                                  boxShadow: surface.cardShadow,
+                                }}
+                              >
+                                <p
+                                  className="text-xs tracking-widest uppercase mb-4 pb-3 border-b"
+                                  style={{
+                                    color: surface.textAccent,
+                                    borderColor: surface.dividerColor,
+                                  }}
+                                >
+                                  01 · Elapsed Time
+                                </p>
+                                <ElapsedStoryCounter
+                                  startDate={config.startDate}
+                                  startTime={config.startTime}
+                                  heading={config.timerHeading}
+                                  subtitle={config.timerSubtitle}
+                                  surface={surface}
+                                  font={font}
+                                  textSize={textSize}
+                                  compact
+                                />
+                              </div>
+                            )}
+
+                            {hasScratchCard && (
+                              <ScratchRevealCard
+                                scratchNote={config.scratchNote}
+                                sounds={config.sounds}
+                                surface={surface}
+                                font={font}
+                                textSize={textSize}
+                                compact
+                              />
+                            )}
+                          </div>
+                        )}
+
+                        {(pages.message || hasVoiceCard) && (
+                          <div
+                            className={`${
+                              pages.counter || hasScratchCard
+                                ? 'lg:col-span-7'
+                                : 'lg:col-span-12'
+                            } space-y-6`}
+                          >
+                            {pages.message && renderPersonalMessageCard(false)}
+
+                            {hasVoiceCard && (
+                              <VoiceCassettePlayer
+                                voiceUrl={config.sounds.voiceNote}
+                                label={config.sounds.voiceNoteLabel}
+                                recipientName={recipientName}
+                                theme={theme}
+                                surface={surface}
+                                font={font}
+                                textSize={textSize}
+                                compact
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : isScrapbookDesign ? (
+                  /* 3. SCRAPBOOK JOURNAL — TILTED PINBOARD WITH RULED LETTER & SIDE-BY-SIDE CARDS */
+                  <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
+                    {pages.counter && (
+                      <div className="rotate-[0.6deg]">
+                        <ElapsedStoryCounter
+                          startDate={config.startDate}
+                          startTime={config.startTime}
+                          heading={config.timerHeading}
+                          subtitle={config.timerSubtitle}
+                          surface={surface}
+                          font={font}
+                          textSize={textSize}
+                        />
+                      </div>
+                    )}
+
+                    {pages.message && (
+                      <motion.section
+                        initial={{ opacity: 0, y: 24 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.2 }}
+                        transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+                        className="w-full max-w-3xl mx-auto -rotate-[0.6deg]"
+                        aria-label="Personal message"
+                      >
+                        {renderPersonalMessageCard(false)}
+                      </motion.section>
+                    )}
+
+                    {(hasScratchCard || hasVoiceCard) && (
+                      <div
+                        className={`grid grid-cols-1 ${
+                          hasScratchCard && hasVoiceCard ? 'md:grid-cols-2' : ''
+                        } gap-6 items-stretch`}
+                      >
+                        {hasScratchCard && (
+                          <div className="-rotate-[0.8deg]">
+                            <ScratchRevealCard
+                              scratchNote={config.scratchNote}
+                              sounds={config.sounds}
+                              surface={surface}
+                              font={font}
+                              textSize={textSize}
+                              compact
+                            />
+                          </div>
+                        )}
+                        {hasVoiceCard && (
+                          <div className="rotate-[0.8deg]">
+                            <VoiceCassettePlayer
+                              voiceUrl={config.sounds.voiceNote}
+                              label={config.sounds.voiceNoteLabel}
+                              recipientName={recipientName}
+                              theme={theme}
+                              surface={surface}
+                              font={font}
+                              textSize={textSize}
+                              compact
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 ) : (
-                  /* FLOW LAYOUTS FOR VELVET GLOW, EDITORIAL MONOGRAPH & SCRAPBOOK */
+                  /* 4. VELVET GLOW — CINEMATIC VERTICAL FLOW */
                   <>
                     {pages.counter && (
                       <ElapsedStoryCounter
@@ -816,11 +1329,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       whileHover={{ scale: 1.04 }}
                       whileTap={{ scale: 0.96 }}
                       className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl font-medium text-base sm:text-lg transition-shadow focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
-                      style={{
-                        background: theme.buttonBg,
-                        color: theme.buttonText,
-                        boxShadow: theme.buttonGlow,
-                      }}
+                      style={primaryCtaStyle}
                     >
                       <Heart className="w-5 h-5 fill-current" aria-hidden="true" />
                       <span>{config.finalButtonText}</span>
@@ -882,28 +1391,28 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
               <ParallaxCard
                 tiltMax={3}
                 shiftMax={4}
-                glareOpacity={0.07}
-                className="relative max-w-md w-full rounded-3xl p-8 sm:p-10 border overflow-hidden"
+                glareOpacity={surface.isLightPaper ? 0.02 : 0.07}
+                className={`relative max-w-md w-full ${surface.radiusClass} p-8 sm:p-10 border overflow-hidden`}
                 style={{
-                  backgroundColor: theme.cardBg,
-                  borderColor: theme.cardBorder,
-                  boxShadow: theme.cardGlow,
+                  backgroundColor: surface.cardBg,
+                  borderColor: surface.cardBorder,
+                  boxShadow: surface.cardShadow,
                 }}
               >
                 <Heart
                   className="w-8 h-8 mx-auto mb-4"
-                  style={{ color: theme.textAccent, fill: theme.textAccent }}
+                  style={{ color: surface.textAccent, fill: surface.textAccent }}
                   aria-hidden="true"
                 />
                 <h2
                   className="text-2xl sm:text-3xl font-semibold mb-3 text-balance"
-                  style={{ fontFamily: font.displayFont, color: theme.textPrimary }}
+                  style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
                 >
                   Keep Smiling ♡
                 </h2>
                 <p
                   className="text-sm sm:text-base leading-relaxed opacity-90"
-                  style={{ fontFamily: font.bodyFont, color: theme.textSecondary }}
+                  style={{ fontFamily: font.bodyFont, color: surface.textSecondary }}
                 >
                   You have exited this surprise. You may safely close this browser tab whenever you are ready.
                 </p>
@@ -932,17 +1441,22 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
               exit={{ opacity: 0, scale: 0.92, y: 16 }}
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-w-lg w-full rounded-3xl p-8 sm:p-10 border text-center shadow-2xl"
+              className={`relative max-w-lg w-full ${surface.radiusClass} p-8 sm:p-10 border text-center shadow-2xl`}
               style={{
-                background: theme.bgGradient,
-                borderColor: theme.cardBorder,
-                boxShadow: theme.cardGlow,
+                background: surface.isLightPaper ? surface.cardBg : theme.bgGradient,
+                borderColor: surface.cardBorder,
+                boxShadow: surface.cardShadow,
+                borderStyle: isScrapbookDesign ? 'dashed' : 'solid',
               }}
             >
               <button
                 type="button"
                 onClick={handleDismissModal}
-                className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                className="absolute top-4 right-4 p-2 rounded-full transition-colors cursor-pointer"
+                style={{
+                  backgroundColor: surface.subtleSurface,
+                  color: surface.textPrimary,
+                }}
                 aria-label="Close final note"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
@@ -951,20 +1465,20 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
               <div
                 className="w-14 h-14 mx-auto mb-5 rounded-2xl flex items-center justify-center border"
                 style={{
-                  borderColor: theme.cardBorder,
-                  backgroundColor: 'rgba(255,255,255,0.08)',
+                  borderColor: surface.cardBorder,
+                  backgroundColor: surface.subtleSurface,
                 }}
               >
                 <Heart
                   className="w-7 h-7"
-                  style={{ color: theme.textAccent, fill: theme.textAccent }}
+                  style={{ color: surface.textAccent, fill: surface.textAccent }}
                   aria-hidden="true"
                 />
               </div>
 
               <h3
                 className="text-2xl sm:text-3xl font-semibold mb-4 text-balance"
-                style={{ fontFamily: font.displayFont, color: theme.textPrimary }}
+                style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
               >
                 For Always ♡
               </h3>
@@ -974,7 +1488,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                 style={{
                   fontFamily: font.bodyFont,
                   fontSize: textSize.bodyText,
-                  color: theme.textSecondary,
+                  color: surface.textSecondary,
                 }}
               >
                 {config.finalNote}
@@ -984,11 +1498,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                 type="button"
                 onClick={handleExitWebsite}
                 className="w-full sm:w-auto px-7 py-3.5 rounded-2xl font-medium text-sm sm:text-base transition-transform active:scale-95 cursor-pointer"
-                style={{
-                  background: theme.buttonBg,
-                  color: theme.buttonText,
-                  boxShadow: theme.buttonGlow,
-                }}
+                style={primaryCtaStyle}
               >
                 Keep This Close ♡
               </button>

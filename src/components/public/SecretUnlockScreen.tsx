@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import { Delete, HelpCircle, KeyRound, Lock, Sparkles } from 'lucide-react';
-import type { FontPairing, TextSizeScale, ThemePalette } from '../../constants/themes';
+import type {
+  FontPairing,
+  SurfaceTokens,
+  TextSizeScale,
+  ThemePalette,
+} from '../../constants/themes';
 import type { SecretLockConfig } from '../../types/surprise';
 import { verifySecretCode } from '../../utils/lockCrypto';
 import { ParallaxCard } from './ParallaxCard';
@@ -10,6 +15,7 @@ interface SecretUnlockScreenProps {
   recipientName: string;
   lockConfig: SecretLockConfig;
   theme: ThemePalette;
+  surface?: SurfaceTokens;
   font: FontPairing;
   textSize: TextSizeScale;
   onUnlock: () => void;
@@ -19,10 +25,21 @@ export function SecretUnlockScreen({
   recipientName,
   lockConfig,
   theme,
+  surface,
   font,
   textSize,
   onUnlock,
 }: SecretUnlockScreenProps) {
+  const isLight = Boolean(surface?.isLightPaper);
+  const cardBg = surface?.cardBg || theme.cardBg;
+  const cardBorder = surface?.cardBorder || theme.cardBorder;
+  const cardShadow = surface?.cardShadow || theme.cardGlow;
+  const textPrimary = surface?.textPrimary || theme.textPrimary;
+  const textSecondary = surface?.textSecondary || theme.textSecondary;
+  const textAccent = surface?.textAccent || theme.textAccent;
+  const subtleBg = surface?.subtleSurface || 'rgba(255,255,255,0.06)';
+  const radiusClass = surface?.radiusClass || 'rounded-3xl';
+
   const [pinDigits, setPinDigits] = useState('');
   const [dateInput, setDateInput] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -103,12 +120,13 @@ export function SecretUnlockScreen({
       <ParallaxCard
         tiltMax={3}
         shiftMax={4}
-        glareOpacity={0.07}
-        className="relative max-w-md w-full rounded-3xl p-7 sm:p-9 border text-center overflow-hidden"
+        glareOpacity={isLight ? 0.02 : 0.07}
+        className={`relative max-w-md w-full ${radiusClass} p-7 sm:p-9 border text-center overflow-hidden`}
         style={{
-          backgroundColor: theme.cardBg,
-          borderColor: theme.cardBorder,
-          boxShadow: theme.cardGlow,
+          backgroundColor: cardBg,
+          borderColor: cardBorder,
+          boxShadow: cardShadow,
+          borderStyle: surface?.designId === 'scrapbook-polaroid' ? 'dashed' : 'solid',
         }}
       >
         <motion.div
@@ -123,17 +141,17 @@ export function SecretUnlockScreen({
           <div
             className="w-12 h-12 mx-auto mb-5 rounded-2xl flex items-center justify-center border"
             style={{
-              borderColor: theme.cardBorder,
-              backgroundColor: 'rgba(255,255,255,0.07)',
+              borderColor: cardBorder,
+              backgroundColor: subtleBg,
             }}
           >
-            <Lock className="w-5 h-5" style={{ color: theme.textAccent }} aria-hidden="true" />
+            <Lock className="w-5 h-5" style={{ color: textAccent }} aria-hidden="true" />
           </div>
 
           {recipientName && (
             <p
               className="text-xs tracking-wide mb-2 opacity-85"
-              style={{ color: theme.textAccent, fontFamily: font.bodyFont }}
+              style={{ color: textAccent, fontFamily: font.bodyFont }}
             >
               Private Keepsake for {recipientName}
             </p>
@@ -144,7 +162,7 @@ export function SecretUnlockScreen({
             style={{
               fontFamily: font.displayFont,
               fontSize: 'clamp(1.6rem, 3.2vw, 2.2rem)',
-              color: theme.textPrimary,
+              color: textPrimary,
             }}
           >
             {lockConfig.mode === 'pin' ? 'Enter Secret PIN' : 'Enter Our Special Date'}
@@ -155,7 +173,7 @@ export function SecretUnlockScreen({
             style={{
               fontFamily: font.bodyFont,
               fontSize: textSize.bodyText,
-              color: theme.textSecondary,
+              color: textSecondary,
             }}
           >
             {lockConfig.mode === 'pin'
@@ -177,11 +195,9 @@ export function SecretUnlockScreen({
                       key={slot}
                       className="w-12 h-14 rounded-2xl border flex items-center justify-center text-xl font-semibold tabular-nums transition-transform"
                       style={{
-                        backgroundColor: filled
-                          ? 'rgba(255,255,255,0.12)'
-                          : 'rgba(255,255,255,0.04)',
-                        borderColor: filled ? theme.textAccent : theme.cardBorder,
-                        color: theme.textPrimary,
+                        backgroundColor: filled ? subtleBg : 'transparent',
+                        borderColor: filled ? textAccent : cardBorder,
+                        color: textPrimary,
                         transform: filled ? 'scale(1.04)' : 'scale(1)',
                       }}
                     >
@@ -199,11 +215,11 @@ export function SecretUnlockScreen({
                     type="button"
                     onClick={() => pressDigit(digit)}
                     disabled={checking}
-                    className="h-12 rounded-2xl border text-base font-medium tabular-nums transition-transform active:scale-95 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
+                    className="h-12 rounded-2xl border text-base font-medium tabular-nums transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
                     style={{
-                      borderColor: theme.cardBorder,
-                      backgroundColor: 'rgba(255,255,255,0.05)',
-                      color: theme.textPrimary,
+                      borderColor: cardBorder,
+                      backgroundColor: subtleBg,
+                      color: textPrimary,
                     }}
                   >
                     {digit}
@@ -215,11 +231,11 @@ export function SecretUnlockScreen({
                     setErrorMsg(null);
                     setPinDigits('');
                   }}
-                  className="h-12 rounded-2xl border text-xs font-medium transition-transform active:scale-95 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
+                  className="h-12 rounded-2xl border text-xs font-medium transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
                   style={{
-                    borderColor: theme.cardBorder,
-                    backgroundColor: 'rgba(255,255,255,0.03)',
-                    color: theme.textSecondary,
+                    borderColor: cardBorder,
+                    backgroundColor: 'transparent',
+                    color: textSecondary,
                   }}
                 >
                   Clear
@@ -228,11 +244,11 @@ export function SecretUnlockScreen({
                   type="button"
                   onClick={() => pressDigit('0')}
                   disabled={checking}
-                  className="h-12 rounded-2xl border text-base font-medium tabular-nums transition-transform active:scale-95 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
+                  className="h-12 rounded-2xl border text-base font-medium tabular-nums transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
                   style={{
-                    borderColor: theme.cardBorder,
-                    backgroundColor: 'rgba(255,255,255,0.05)',
-                    color: theme.textPrimary,
+                    borderColor: cardBorder,
+                    backgroundColor: subtleBg,
+                    color: textPrimary,
                   }}
                 >
                   0
@@ -241,11 +257,11 @@ export function SecretUnlockScreen({
                   type="button"
                   onClick={backspaceDigit}
                   aria-label="Delete last digit"
-                  className="h-12 rounded-2xl border flex items-center justify-center transition-transform active:scale-95 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
+                  className="h-12 rounded-2xl border flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
                   style={{
-                    borderColor: theme.cardBorder,
-                    backgroundColor: 'rgba(255,255,255,0.03)',
-                    color: theme.textSecondary,
+                    borderColor: cardBorder,
+                    backgroundColor: 'transparent',
+                    color: textSecondary,
                   }}
                 >
                   <Delete className="w-4 h-4" aria-hidden="true" />
@@ -257,7 +273,7 @@ export function SecretUnlockScreen({
               <div className="relative">
                 <KeyRound
                   className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 opacity-70"
-                  style={{ color: theme.textAccent }}
+                  style={{ color: textAccent }}
                   aria-hidden="true"
                 />
                 <input
@@ -271,10 +287,10 @@ export function SecretUnlockScreen({
                   aria-label="Special date unlock"
                   className="w-full pl-11 pr-4 py-3.5 rounded-2xl border text-sm sm:text-base tabular-nums focus:outline-none focus-visible:outline-2 focus-visible:outline-white"
                   style={{
-                    backgroundColor: 'rgba(255,255,255,0.06)',
-                    borderColor: theme.cardBorder,
-                    color: theme.textPrimary,
-                    colorScheme: 'dark',
+                    backgroundColor: subtleBg,
+                    borderColor: cardBorder,
+                    color: textPrimary,
+                    colorScheme: isLight ? 'light' : 'dark',
                   }}
                 />
               </div>
@@ -284,9 +300,9 @@ export function SecretUnlockScreen({
                 disabled={checking || !dateInput}
                 className="w-full py-3.5 px-6 rounded-2xl font-medium text-sm sm:text-base inline-flex items-center justify-center gap-2 transition-transform active:scale-95 disabled:opacity-50 cursor-pointer"
                 style={{
-                  background: theme.buttonBg,
-                  color: theme.buttonText,
-                  boxShadow: theme.buttonGlow,
+                  background: isLight ? textPrimary : theme.buttonBg,
+                  color: isLight ? '#FAF6F0' : theme.buttonText,
+                  boxShadow: isLight ? cardShadow : theme.buttonGlow,
                 }}
               >
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
@@ -298,18 +314,25 @@ export function SecretUnlockScreen({
           {errorMsg && (
             <p
               role="alert"
-              className="mt-4 text-xs sm:text-sm font-medium text-rose-200 bg-rose-500/20 border border-rose-300/30 rounded-xl px-3.5 py-2"
+              className={`mt-4 text-xs sm:text-sm font-medium rounded-xl px-3.5 py-2 border ${
+                isLight
+                  ? 'text-red-800 bg-red-100/90 border-red-300'
+                  : 'text-rose-200 bg-rose-500/20 border-rose-300/30'
+              }`}
             >
               {errorMsg}
             </p>
           )}
 
           {lockConfig.hint && lockConfig.hint.trim().length > 0 && (
-            <div className="mt-5 pt-4 border-t border-white/10">
+            <div
+              className="mt-5 pt-4 border-t"
+              style={{ borderColor: surface?.dividerColor || 'rgba(255,255,255,0.1)' }}
+            >
               {showHint ? (
                 <p
                   className="text-xs sm:text-sm opacity-90 italic"
-                  style={{ color: theme.textAccent }}
+                  style={{ color: textAccent }}
                 >
                   Hint: {lockConfig.hint}
                 </p>
@@ -318,7 +341,7 @@ export function SecretUnlockScreen({
                   type="button"
                   onClick={() => setShowHint(true)}
                   className="inline-flex items-center gap-1.5 text-xs font-medium opacity-80 hover:opacity-100 transition-opacity cursor-pointer"
-                  style={{ color: theme.textAccent }}
+                  style={{ color: textAccent }}
                 >
                   <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Need a gentle hint?</span>

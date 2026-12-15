@@ -347,7 +347,15 @@ export function AdminDashboard() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredSurprises.map((item) => {
+                {(() => {
+                  const homepageId = [...surprises]
+                    .filter((s) => s.isActive)
+                    .sort(
+                      (a, b) =>
+                        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+                    )[0]?.id;
+
+                  return filteredSurprises.map((item) => {
                   const createdLabel = new Date(item.createdAt).toLocaleDateString('en-IN', {
                     day: 'numeric',
                     month: 'short',
@@ -360,6 +368,7 @@ export function AdminDashboard() {
                     RECIPIENT_PRESETS[item.config.recipientRelation]?.label || 'Someone Special';
                   const designLabel =
                     PAGE_DESIGNS[item.config.pageDesign]?.name || 'Velvet Glow';
+                  const isHomepage = item.id === homepageId;
 
                   return (
                     <div
@@ -390,6 +399,12 @@ export function AdminDashboard() {
                         {/* Clean zero-pill metadata row */}
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
                           <span className="font-mono text-slate-300">/?s={item.slug}</span>
+                          {isHomepage && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-rose-300 font-medium">Shown on /</span>
+                            </>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span>{relationLabel}</span>
                           <span aria-hidden="true">·</span>
@@ -486,7 +501,8 @@ export function AdminDashboard() {
                       </div>
                     </div>
                   );
-                })}
+                  });
+                })()}
               </div>
             )}
           </div>
