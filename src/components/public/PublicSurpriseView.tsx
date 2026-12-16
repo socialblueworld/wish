@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
-import { Flame, Heart, Sparkles, Star, Sun, X } from 'lucide-react';
+import { Cake, Flame, Gift, Heart, Mail, Sparkles, Star, Sun, X } from 'lucide-react';
 import {
   DEFAULT_SURPRISE_CONFIG,
   FONTS,
@@ -8,6 +8,7 @@ import {
   TEXT_SIZES,
   resolveSurfaceTokens,
   resolveThemePalette,
+  resolveWelcomeVisual,
 } from '../../constants/themes';
 import type { Surprise, SurpriseConfig, SurprisePageToggles } from '../../types/surprise';
 import { soundEngine } from '../../utils/soundEngine';
@@ -59,6 +60,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
 
   const revealStyle = config.revealStyle || 'envelope';
   const relation = config.recipientRelation || 'special';
+  const welcomeVisual = resolveWelcomeVisual(config);
   const occasionLabel = OCCASION_TEMPLATES[config.occasion]?.name || 'Keepsake';
   const isStoryLightPaper = phaseAwareIsLight();
 
@@ -73,6 +75,37 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
       return <Sun className={className} style={{ color: surface.textAccent }} aria-hidden="true" />;
     }
     return <Heart className={className} style={style} aria-hidden="true" />;
+  };
+
+  const renderWelcomeCoverIcon = (className: string) => {
+    const style = { color: surface.textAccent };
+    switch (welcomeVisual) {
+      case 'cake':
+        return <Cake className={className} style={style} aria-hidden="true" />;
+      case 'gift-box':
+        return <Gift className={className} style={style} aria-hidden="true" />;
+      case 'lantern':
+        return <Flame className={className} style={style} aria-hidden="true" />;
+      case 'envelope':
+        return <Mail className={className} style={style} aria-hidden="true" />;
+      case 'star-trophy':
+        return (
+          <Star
+            className={className}
+            style={{ color: surface.textAccent, fill: surface.textAccent }}
+            aria-hidden="true"
+          />
+        );
+      case 'heart':
+      default:
+        return (
+          <Heart
+            className={className}
+            style={{ color: surface.textAccent, fill: surface.textAccent }}
+            aria-hidden="true"
+          />
+        );
+    }
   };
 
   const [phase, setPhase] = useState<ScenePhase>(() => getInitialPhase(config, pages));
@@ -575,7 +608,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                         className="h-px w-16"
                         style={{ backgroundColor: surface.dividerColor }}
                       />
-                      {renderRelationIcon('w-4 h-4')}
+                      {renderWelcomeCoverIcon('w-5 h-5')}
                       <span
                         className="h-px w-16"
                         style={{ backgroundColor: surface.dividerColor }}
@@ -659,14 +692,17 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       style={{ backgroundColor: 'rgba(217, 179, 130, 0.65)' }}
                     />
 
-                    <p
-                      className="text-xs sm:text-sm tracking-wide mb-3"
-                      style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
-                    >
-                      {recipientName
-                        ? `Handmade Scrapbook for ${recipientName} · ${occasionLabel}`
-                        : `Handmade Keepsake · ${occasionLabel}`}
-                    </p>
+                    <div className="flex items-center justify-center gap-2.5 mb-3">
+                      {renderWelcomeCoverIcon('w-5 h-5')}
+                      <p
+                        className="text-xs sm:text-sm tracking-wide"
+                        style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
+                      >
+                        {recipientName
+                          ? `Handmade Scrapbook for ${recipientName} · ${occasionLabel}`
+                          : `Handmade Keepsake · ${occasionLabel}`}
+                      </p>
+                    </div>
 
                     <h1
                       className="font-semibold tracking-tight text-balance mb-4"
@@ -707,7 +743,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                         className="text-xs mt-6 opacity-75 tabular-nums"
                         style={{ color: surface.textSecondary }}
                       >
-                        Archived since {config.startDate}
+                        {config.timerMode === 'countdown'
+                          ? `Countdown to ${config.startDate}`
+                          : `Archived since ${config.startDate}`}
                       </p>
                     )}
                   </motion.div>
@@ -788,14 +826,16 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                             backgroundColor: surface.subtleSurface,
                           }}
                         >
-                          {renderRelationIcon('w-7 h-7')}
+                          {renderWelcomeCoverIcon('w-7 h-7')}
                         </div>
                       </motion.div>
                       <p
                         className="text-xs font-mono mt-4 tabular-nums"
                         style={{ color: surface.textSecondary }}
                       >
-                        {pages.counter ? `TIMELINE · ${config.startDate}` : occasionLabel}
+                        {pages.counter
+                          ? `${config.timerMode === 'countdown' ? 'COUNTDOWN' : 'TIMELINE'} · ${config.startDate}`
+                          : occasionLabel}
                       </p>
                     </div>
 
@@ -821,7 +861,11 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                 transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
                 className="relative min-h-screen w-full flex flex-col items-center justify-between px-6 py-10 sm:py-14 overflow-hidden"
               >
-                <WelcomeHeartCanvas theme={theme} isTransitioningOut={isLeavingWelcome} />
+                <WelcomeHeartCanvas
+                  theme={theme}
+                  visual={welcomeVisual}
+                  isTransitioningOut={isLeavingWelcome}
+                />
 
                 {/* Top greeting */}
                 <div className="relative z-10 text-center pt-2">
@@ -1112,6 +1156,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                         <ElapsedStoryCounter
                           startDate={config.startDate}
                           startTime={config.startTime}
+                          timerMode={config.timerMode || 'elapsed'}
                           heading={config.timerHeading}
                           subtitle={config.timerSubtitle}
                           surface={surface}
@@ -1196,11 +1241,14 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                                     borderColor: surface.dividerColor,
                                   }}
                                 >
-                                  01 · Elapsed Time
+                                  {config.timerMode === 'countdown'
+                                    ? '01 · Birthday Countdown'
+                                    : '01 · Elapsed Time'}
                                 </p>
                                 <ElapsedStoryCounter
                                   startDate={config.startDate}
                                   startTime={config.startTime}
+                                  timerMode={config.timerMode || 'elapsed'}
                                   heading={config.timerHeading}
                                   subtitle={config.timerSubtitle}
                                   surface={surface}
@@ -1259,6 +1307,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                         <ElapsedStoryCounter
                           startDate={config.startDate}
                           startTime={config.startTime}
+                          timerMode={config.timerMode || 'elapsed'}
                           heading={config.timerHeading}
                           subtitle={config.timerSubtitle}
                           surface={surface}
@@ -1323,6 +1372,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       <ElapsedStoryCounter
                         startDate={config.startDate}
                         startTime={config.startTime}
+                        timerMode={config.timerMode || 'elapsed'}
                         heading={config.timerHeading}
                         subtitle={config.timerSubtitle}
                         surface={surface}

@@ -10,6 +10,8 @@ export type FontId = 'elegant' | 'dreamy' | 'modern';
 
 export type TextSizeId = 'small' | 'medium' | 'large';
 
+export type TimerModeId = 'elapsed' | 'countdown';
+
 export type OccasionId =
   | 'love-letter'
   | 'anniversary'
@@ -43,6 +45,15 @@ export type RevealStyleId =
   | 'balloon-pop'
   | 'cake-candles'
   | 'star-constellation';
+
+export type WelcomeVisualId =
+  | 'auto'
+  | 'heart'
+  | 'cake'
+  | 'gift-box'
+  | 'lantern'
+  | 'envelope'
+  | 'star-trophy';
 
 export type AmbientEffectId =
   | 'auto'
@@ -143,11 +154,15 @@ export interface SurpriseConfig {
   pageDesign: PageDesignId;
   occasion: OccasionId;
   revealStyle: RevealStyleId;
+  welcomeVisual?: WelcomeVisualId;
   ambientEffect?: AmbientEffectId;
   galleryStyle: GalleryStyleId;
+  timerMode?: TimerModeId;
   startDate: string; // YYYY-MM-DD
   startTime: string; // HH:mm (24h, interpreted in Asia/Kolkata IST)
   timezone: string; // 'Asia/Kolkata'
+  expiresAt?: string; // YYYY-MM-DDTHH:mm in Asia/Kolkata IST
+  maxViews?: number | null;
   welcomeHeading: string;
   welcomeSubtitle: string;
   enterButtonText: string;
@@ -175,10 +190,11 @@ export interface Surprise {
   recipientName: string;
   title: string;
   isActive: boolean;
+  viewCount?: number;
   config: SurpriseConfig;
   photos: SurprisePhoto[];
   createdAt: string;
   updatedAt: string;
 }
 
-export type SurpriseInput = Omit<Surprise, 'id' | 'createdAt' | 'updatedAt'>;
+export type SurpriseInput = Omit<Surprise, 'id' | 'createdAt' | 'updatedAt' | 'viewCount'>;

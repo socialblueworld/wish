@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { FontPairing, SurfaceTokens, TextSizeScale } from '../../constants/themes';
-import { calculateElapsedIST, formatISTDisplay } from '../../utils/timeCalc';
+import type { TimerModeId } from '../../types/surprise';
+import { calculateTimerIST, formatISTDisplay } from '../../utils/timeCalc';
 import { ParallaxCard } from './ParallaxCard';
 
 interface ElapsedStoryCounterProps {
   startDate: string;
   startTime: string;
+  timerMode?: TimerModeId;
   heading: string;
   subtitle: string;
   surface: SurfaceTokens;
@@ -18,6 +20,7 @@ interface ElapsedStoryCounterProps {
 export function ElapsedStoryCounter({
   startDate,
   startTime,
+  timerMode = 'elapsed',
   heading,
   subtitle,
   surface,
@@ -25,15 +28,17 @@ export function ElapsedStoryCounter({
   textSize,
   compact = false,
 }: ElapsedStoryCounterProps) {
-  const [elapsed, setElapsed] = useState(() => calculateElapsedIST(startDate, startTime));
+  const [elapsed, setElapsed] = useState(() =>
+    calculateTimerIST(startDate, startTime, timerMode)
+  );
 
   useEffect(() => {
-    setElapsed(calculateElapsedIST(startDate, startTime));
+    setElapsed(calculateTimerIST(startDate, startTime, timerMode));
     const timer = window.setInterval(() => {
-      setElapsed(calculateElapsedIST(startDate, startTime));
+      setElapsed(calculateTimerIST(startDate, startTime, timerMode));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [startDate, startTime]);
+  }, [startDate, startTime, timerMode]);
 
   const units = [
     { label: 'Days', value: elapsed.days },
@@ -41,6 +46,8 @@ export function ElapsedStoryCounter({
     { label: 'Minutes', value: elapsed.minutes },
     { label: 'Seconds', value: elapsed.seconds },
   ];
+
+  const isReverse = timerMode === 'countdown';
 
   return (
     <motion.section
@@ -52,14 +59,18 @@ export function ElapsedStoryCounter({
           ? 'w-full h-full flex flex-col justify-between text-center'
           : 'w-full max-w-4xl mx-auto px-4 sm:px-6 pt-12 pb-10 text-center'
       }
-      aria-label="Elapsed time counter"
+      aria-label={isReverse ? 'Birthday & event countdown timer' : 'Elapsed time counter'}
     >
       <div>
         <p
           className="text-xs sm:text-sm tracking-wide mb-2.5 opacity-85"
           style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
         >
-          {formatISTDisplay(startDate, startTime)}
+          {isReverse
+            ? elapsed.isReached
+              ? `Celebration Moment · ${formatISTDisplay(startDate, startTime)}`
+              : `Countdown to ${formatISTDisplay(startDate, startTime)}`
+            : formatISTDisplay(startDate, startTime)}
         </p>
 
         <h2
@@ -81,7 +92,13 @@ export function ElapsedStoryCounter({
             color: surface.textSecondary,
           }}
         >
-          {elapsed.isFuture ? 'Counting gently toward our moment.' : subtitle}
+          {isReverse
+            ? elapsed.isReached
+              ? 'The wait is over — Happy Birthday & Celebration Time! 🎉'
+              : subtitle || 'Counting down every second until your special day.'
+            : elapsed.isFuture
+              ? 'Counting gently toward our moment.'
+              : subtitle}
         </p>
       </div>
 

@@ -11,6 +11,7 @@ import type {
   SurpriseMilestone,
   TextSizeId,
   ThemeId,
+  WelcomeVisualId,
 } from '../types/surprise';
 
 export interface ThemePalette {
@@ -344,6 +345,89 @@ export const AMBIENT_EFFECTS: Record<AmbientEffectId, AmbientEffectSpec> = {
   },
 };
 
+export interface WelcomeVisualSpec {
+  id: WelcomeVisualId;
+  name: string;
+  description: string;
+}
+
+export const WELCOME_VISUALS: Record<WelcomeVisualId, WelcomeVisualSpec> = {
+  auto: {
+    id: 'auto',
+    name: 'Smart Match (Auto)',
+    description: 'Automatically matches Cake, Gift Box, Lantern, Star, or Heart to your relation & occasion.',
+  },
+  heart: {
+    id: 'heart',
+    name: '3D Crystal Heart (Dil)',
+    description: 'Iridescent glowing heart encased in rose-gold orbital rings.',
+  },
+  cake: {
+    id: 'cake',
+    name: '3D Birthday Cake',
+    description: 'Frosted two-tier celebration cake with glowing flickering candles.',
+  },
+  'gift-box': {
+    id: 'gift-box',
+    name: '3D Satin Gift Box',
+    description: 'Wrapped keepsake gift box with metallic ribbon and sculpted bow.',
+  },
+  lantern: {
+    id: 'lantern',
+    name: '3D Wish Sky Lantern',
+    description: 'Warm glowing sky lantern floating with rising embers.',
+  },
+  envelope: {
+    id: 'envelope',
+    name: '3D Wax-Seal Letter',
+    description: 'Luxury parchment envelope sealed with wax and golden highlights.',
+  },
+  'star-trophy': {
+    id: 'star-trophy',
+    name: '3D Luminous Star',
+    description: 'Faceted golden crystal star inside rotating gyroscopic rings.',
+  },
+};
+
+export function resolveWelcomeVisual(
+  config: Pick<SurpriseConfig, 'welcomeVisual' | 'recipientRelation' | 'occasion' | 'revealStyle'>
+): Exclude<WelcomeVisualId, 'auto'> {
+  if (config.welcomeVisual && config.welcomeVisual !== 'auto') {
+    return config.welcomeVisual;
+  }
+
+  if (config.revealStyle === 'cake-candles' || config.recipientRelation === 'sister' || config.recipientRelation === 'sibling') {
+    return 'cake';
+  }
+  if (config.revealStyle === 'gift-box' || config.recipientRelation === 'brother') {
+    return 'gift-box';
+  }
+  if (config.occasion === 'birthday') {
+    return 'cake';
+  }
+  if (
+    config.revealStyle === 'sky-lanterns' ||
+    config.occasion === 'gratitude' ||
+    config.recipientRelation === 'father' ||
+    config.recipientRelation === 'parents'
+  ) {
+    return 'lantern';
+  }
+  if (
+    config.revealStyle === 'star-constellation' ||
+    config.revealStyle === 'balloon-pop' ||
+    config.occasion === 'anniversary' ||
+    config.occasion === 'celebration' ||
+    config.occasion === 'friendship' ||
+    config.recipientRelation === 'friend' ||
+    config.recipientRelation === 'boyfriend' ||
+    config.recipientRelation === 'mother'
+  ) {
+    return 'star-trophy';
+  }
+  return 'heart';
+}
+
 export interface SurfaceTokens {
   designId: PageDesignId;
   isLightPaper: boolean;
@@ -480,11 +564,15 @@ export const DEFAULT_SURPRISE_CONFIG: SurpriseConfig = {
   pageDesign: 'romantic-glass',
   occasion: 'love-letter',
   revealStyle: 'envelope',
+  welcomeVisual: 'auto',
   ambientEffect: 'auto',
   galleryStyle: 'polaroid-stack',
+  timerMode: 'elapsed',
   startDate: '2026-11-23',
   startTime: '06:52',
   timezone: 'Asia/Kolkata',
+  expiresAt: '',
+  maxViews: null,
   welcomeHeading: 'Hey, Beautiful! ♡',
   welcomeSubtitle: 'A little surprise, made just for you.',
   enterButtonText: 'Open your surprise',

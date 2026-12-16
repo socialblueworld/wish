@@ -41,6 +41,7 @@ interface StoredSurprise {
   recipientName: string;
   title: string;
   isActive: boolean;
+  viewCount?: number;
   config: Record<string, unknown>;
   photos: StoredPhoto[];
   createdAt: string;
@@ -269,6 +270,17 @@ function sanitizeSlug(raw: string): string {
     .replace(/^-|-$/g, '');
 }
 
+function parseExpiresAtIST(raw: unknown): number | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)
+    ? `${trimmed}:00+05:30`
+    : trimmed;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : ms;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '15mb' }));
@@ -359,7 +371,7 @@ async function startServer() {
     res.json({ email: (req as Request & { adminEmail?: string }).adminEmail });
   });
 
-  // Public Surprise Read (Active ONLY)
+  // Public Surprise Read (Active ONLY — enforces expiry date & max open count)
   app.get('/api/public/surprise', (req, res) => {
     const db = readDb();
     const slug = typeof req.query.s === 'string' ? sanitizeSlug(req.query.s) : '';
@@ -377,10 +389,36 @@ async function startServer() {
     }
 
     if (!found || !found.isActive) {
-      res.status(404).json({ error: 'Surprise unavailable' });
+      res.status(404).json({ error: 'Surprise unavailable', reason: 'unavailable' });
       return;
     }
 
+    const expiresMs = parseExpiresAtIST(found.config?.expiresAt);
+    if (expiresMs !== null && Date.now() >= expiresMs) {
+      found.isActive = false;
+      found.updatedAt = new Date().toISOString();
+      writeDb(db);
+      res.status(404).json({ error: 'Surprise expired', reason: 'expired' });
+      return;
+    }
+
+    const rawMax = found.config?.maxViews;
+    const maxViews =
+      typeof rawMax === 'number' && Number.isFinite(rawMax) && rawMax > 0
+        ? Math.floor(rawMax)
+        : null;
+    const currentViews = Number(found.viewCount ?? 0);
+
+    if (maxViews !== null && currentViews >= maxViews) {
+      found.isActive = false;
+      found.updatedAt = new Date().toISOString();
+      writeDb(db);
+      res.status(404).json({ error: 'Open limit reached', reason: 'limit_reached' });
+      return;
+    }
+
+    found.viewCount = currentViews + 1;
+    writeDb(db);
     res.json({ surprise: found });
   });
 
@@ -413,6 +451,7 @@ async function startServer() {
       recipientName,
       title,
       isActive: body.isActive !== false,
+      viewCount: 0,
       config: body.config || {},
       photos: Array.isArray(body.photos) ? body.photos : [],
       createdAt: now,
@@ -451,6 +490,7 @@ async function startServer() {
       recipientName,
       title: String(body.title ?? db.surprises[idx].title).trim() || `Surprise for ${recipientName}`,
       isActive: typeof body.isActive === 'boolean' ? body.isActive : db.surprises[idx].isActive,
+      viewCount: body.resetViews === true ? 0 : Number(db.surprises[idx].viewCount ?? 0),
       config: body.config ?? db.surprises[idx].config,
       photos: Array.isArray(body.photos) ? body.photos : db.surprises[idx].photos,
       updatedAt: new Date().toISOString(),

@@ -66,9 +66,13 @@ export function AdminDashboard() {
     loadAll();
   }, [loadAll]);
 
-  const handleSave = async (input: SurpriseInput, existingId?: string) => {
+  const handleSave = async (
+    input: SurpriseInput,
+    existingId?: string,
+    options?: { resetViews?: boolean }
+  ) => {
     if (existingId) {
-      const updated = await updateSurprise(existingId, input);
+      const updated = await updateSurprise(existingId, input, options);
       setSurprises((prev) => prev.map((s) => (s.id === existingId ? updated : s)));
     } else {
       const created = await createSurprise(input);
@@ -369,6 +373,31 @@ export function AdminDashboard() {
                   const designLabel =
                     PAGE_DESIGNS[item.config.pageDesign]?.name || 'Velvet Glow';
                   const isHomepage = item.id === homepageId;
+                  const expiresRaw = item.config.expiresAt;
+                  const expiresIso =
+                    expiresRaw && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(expiresRaw)
+                      ? `${expiresRaw}:00+05:30`
+                      : expiresRaw;
+                  const expiresMs = expiresIso ? Date.parse(expiresIso) : NaN;
+                  const isExpiredNow = Boolean(expiresRaw && !Number.isNaN(expiresMs) && Date.now() >= expiresMs);
+                  const maxViews =
+                    typeof item.config.maxViews === 'number' && item.config.maxViews > 0
+                      ? item.config.maxViews
+                      : null;
+                  const viewCount = item.viewCount ?? 0;
+                  const isLimitReachedNow = maxViews !== null && viewCount >= maxViews;
+                  const statusText = !item.isActive
+                    ? isExpiredNow
+                      ? 'Expired'
+                      : isLimitReachedNow
+                        ? 'Limit Reached'
+                        : 'Disabled'
+                    : isExpiredNow
+                      ? 'Expired'
+                      : isLimitReachedNow
+                        ? 'Limit Reached'
+                        : 'Active';
+                  const isHealthyActive = item.isActive && !isExpiredNow && !isLimitReachedNow;
 
                   return (
                     <div
@@ -388,11 +417,11 @@ export function AdminDashboard() {
 
                           <span
                             className={`text-xs font-medium inline-flex items-center gap-1.5 shrink-0 ${
-                              item.isActive ? 'text-emerald-400' : 'text-amber-400'
+                              isHealthyActive ? 'text-emerald-400' : 'text-amber-400'
                             }`}
                           >
                             <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{item.isActive ? 'Active' : 'Disabled'}</span>
+                            <span>{statusText}</span>
                           </span>
                         </div>
 
@@ -411,6 +440,19 @@ export function AdminDashboard() {
                           <span>{designLabel}</span>
                           <span aria-hidden="true">·</span>
                           <span className="tabular-nums">{createdLabel}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">
+                            {viewCount}
+                            {maxViews !== null ? `/${maxViews}` : ''} opens
+                          </span>
+                          {expiresRaw && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="tabular-nums text-amber-200/80">
+                                Until {expiresRaw.replace('T', ' ')}
+                              </span>
+                            </>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span>{activePages}/10 chapters</span>
                           <span aria-hidden="true">·</span>

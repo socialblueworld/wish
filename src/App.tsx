@@ -13,6 +13,9 @@ export default function App() {
 
   const [loading, setLoading] = useState(!isAdminRoute);
   const [surprise, setSurprise] = useState<Surprise | null>(null);
+  const [unavailableReason, setUnavailableReason] = useState<
+    'unavailable' | 'expired' | 'limit_reached'
+  >('unavailable');
 
   useEffect(() => {
     if (isAdminRoute) return;
@@ -24,15 +27,19 @@ export default function App() {
     setLoading(true);
 
     fetchPublicSurprise(slug)
-      .then((data) => {
+      .then((res) => {
         if (!cancelled) {
-          setSurprise(data);
+          setSurprise(res.surprise);
+          if (res.status !== 'ok') {
+            setUnavailableReason(res.status);
+          }
           setLoading(false);
         }
       })
       .catch(() => {
         if (!cancelled) {
           setSurprise(null);
+          setUnavailableReason('unavailable');
           setLoading(false);
         }
       });
@@ -62,7 +69,7 @@ export default function App() {
   }
 
   if (!surprise) {
-    return <UnavailableSurprise />;
+    return <UnavailableSurprise reason={unavailableReason} />;
   }
 
   return <PublicSurpriseView surprise={surprise} />;

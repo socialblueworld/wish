@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowUp,
   Calendar,
+  Clock,
   Eye,
   Gift,
   Heart,
@@ -41,8 +42,10 @@ import {
   RECIPIENT_PRESETS,
   TEXT_SIZES,
   THEMES,
+  WELCOME_VISUALS,
   resolveSurfaceTokens,
   resolveThemePalette,
+  resolveWelcomeVisual,
 } from '../../constants/themes';
 import { uploadMediaFile } from '../../services/dataService';
 import type {
@@ -62,6 +65,7 @@ import type {
   SurprisePhoto,
   TextSizeId,
   ThemeId,
+  WelcomeVisualId,
 } from '../../types/surprise';
 import {
   generateLockSalt,
@@ -73,7 +77,11 @@ import { formatISTDisplay } from '../../utils/timeCalc';
 
 interface SurpriseEditorProps {
   initialSurprise: Surprise | null;
-  onSave: (input: SurpriseInput, existingId?: string) => Promise<void>;
+  onSave: (
+    input: SurpriseInput,
+    existingId?: string,
+    options?: { resetViews?: boolean }
+  ) => Promise<void>;
   onCancel: () => void;
   onPreview: (draft: Surprise) => void;
 }
@@ -87,8 +95,8 @@ const PAGE_ITEMS: Array<{
 }> = [
   {
     key: 'welcome',
-    title: '1. Welcome Screen (3D Heart)',
-    description: 'Full-screen intro with floating 3D heart and entry button.',
+    title: '1. Welcome Screen (3D Hero Object)',
+    description: 'Full-screen intro with customizable 3D Cake, Gift Box, Lantern, Envelope, Star, or Crystal Heart.',
   },
   {
     key: 'envelope',
@@ -204,6 +212,7 @@ export function SurpriseEditor({
   );
 
   const [pendingLockCode, setPendingLockCode] = useState('');
+  const [resetViewsOnSave, setResetViewsOnSave] = useState(false);
 
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
@@ -521,9 +530,11 @@ export function SurpriseEditor({
           config: finalConfig,
           photos: photos.map((p, idx) => ({ ...p, displayOrder: idx })),
         },
-        initialSurprise?.id
+        initialSurprise?.id,
+        initialSurprise?.id ? { resetViews: resetViewsOnSave } : undefined
       );
       setPendingLockCode('');
+      setResetViewsOnSave(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save surprise.');
     } finally {
@@ -608,8 +619,11 @@ export function SurpriseEditor({
     'star-constellation': 'Starlight Constellation',
   };
 
+  const resolvedWelcomeVisual = resolveWelcomeVisual(config);
+  const resolvedWelcomeLabel = WELCOME_VISUALS[resolvedWelcomeVisual]?.name || '3D Welcome Hero';
+
   const startingSceneLabel = config.pages.welcome
-    ? 'Welcome Screen (3D Heart)'
+    ? `Welcome Screen (${resolvedWelcomeLabel})`
     : config.pages.envelope
       ? revealLabelMap[config.revealStyle || 'envelope']
       : 'Story Chapters';
@@ -861,6 +875,125 @@ export function SurpriseEditor({
                 </div>
               </div>
 
+              {/* Auto-Expiry Date & Max Open Limit Controls */}
+              <div className="pt-3 border-t border-slate-800 space-y-3">
+                <div className="flex items-start gap-2">
+                  <Clock className="w-4 h-4 text-rose-300 mt-0.5 shrink-0" aria-hidden="true" />
+                  <div>
+                    <h4 className="text-xs font-semibold text-slate-200">
+                      Auto-Deactivate & Open Limit
+                    </h4>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Automatically deactivate this link after a specific date/time (IST) or after a chosen number of opens (e.g. 2 or 3 times).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label className="block text-xs text-slate-300">
+                        Active Until (Auto-Expire IST)
+                      </label>
+                      {config.expiresAt && (
+                        <button
+                          type="button"
+                          onClick={() => setConfig({ ...config, expiresAt: '' })}
+                          className="text-[11px] text-rose-300 hover:text-rose-200 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="datetime-local"
+                      value={config.expiresAt || ''}
+                      onChange={(e) => setConfig({ ...config, expiresAt: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white tabular-nums focus:outline-none focus:border-rose-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1.5">
+                      Max Opens Allowed
+                    </label>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[
+                        { label: 'Unlimited', val: null },
+                        { label: '1x', val: 1 },
+                        { label: '2x', val: 2 },
+                        { label: '3x', val: 3 },
+                        { label: '5x', val: 5 },
+                      ].map((opt) => {
+                        const currentMax =
+                          typeof config.maxViews === 'number' && config.maxViews > 0
+                            ? config.maxViews
+                            : null;
+                        const active = currentMax === opt.val;
+                        return (
+                          <button
+                            key={opt.label}
+                            type="button"
+                            onClick={() => setConfig({ ...config, maxViews: opt.val })}
+                            className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                              active
+                                ? 'border-rose-400 bg-slate-800 text-white'
+                                : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                      <input
+                        type="number"
+                        min={1}
+                        max={9999}
+                        value={
+                          typeof config.maxViews === 'number' && config.maxViews > 0
+                            ? config.maxViews
+                            : ''
+                        }
+                        onChange={(e) => {
+                          const raw = parseInt(e.target.value, 10);
+                          setConfig({
+                            ...config,
+                            maxViews: !Number.isNaN(raw) && raw > 0 ? raw : null,
+                          });
+                        }}
+                        placeholder="Custom"
+                        aria-label="Custom max opens"
+                        className="w-20 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white tabular-nums focus:outline-none focus:border-rose-400"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {initialSurprise && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950/60 border border-slate-800/90 px-3.5 py-2.5 text-xs">
+                    <span className="text-slate-300 tabular-nums">
+                      Opened so far:{' '}
+                      <strong className="text-white">
+                        {initialSurprise.viewCount ?? 0}
+                        {typeof config.maxViews === 'number' && config.maxViews > 0
+                          ? ` / ${config.maxViews}`
+                          : ''}
+                      </strong>{' '}
+                      {(initialSurprise.viewCount ?? 0) === 1 ? 'time' : 'times'}
+                    </span>
+                    <label className="inline-flex items-center gap-2 text-rose-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={resetViewsOnSave}
+                        onChange={(e) => setResetViewsOnSave(e.target.checked)}
+                        className="w-3.5 h-3.5 accent-rose-500 rounded"
+                      />
+                      <span>Reset open count to 0 on save</span>
+                    </label>
+                  </div>
+                )}
+              </div>
+
               <div className="pt-3 border-t border-slate-800 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div>
@@ -868,9 +1001,11 @@ export function SurpriseEditor({
                       Live Countdown / Elapsed Timer (Asia/Kolkata IST)
                     </h4>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      {config.pages.counter
-                        ? 'Currently active on the public surprise page.'
-                        : 'Deactivated — timer and start date are hidden for visitors.'}
+                      {!config.pages.counter
+                        ? 'Deactivated — timer and date are hidden for visitors.'
+                        : config.timerMode === 'countdown'
+                          ? 'Reverse mode — counting down to the upcoming Birthday / target time.'
+                          : 'Forward mode — counting elapsed time since the start date.'}
                     </p>
                   </div>
 
@@ -888,13 +1023,54 @@ export function SurpriseEditor({
                   </button>
                 </div>
 
+                {/* Timer Direction Selector: Count Up vs Reverse Birthday Countdown */}
+                <div
+                  className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 transition-opacity ${
+                    config.pages.counter ? '' : 'opacity-45 pointer-events-none'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    disabled={!config.pages.counter}
+                    onClick={() => setConfig({ ...config, timerMode: 'elapsed' })}
+                    className={`text-left px-3 py-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
+                      (config.timerMode || 'elapsed') === 'elapsed'
+                        ? 'border-rose-400 bg-slate-800 text-white'
+                        : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <span className="block font-medium">Count Up (Time Since)</span>
+                    <span className="block text-[11px] opacity-80 mt-0.5">
+                      Memories / days passed since a date
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!config.pages.counter}
+                    onClick={() => setConfig({ ...config, timerMode: 'countdown' })}
+                    className={`text-left px-3 py-2.5 rounded-xl border text-xs transition-all cursor-pointer ${
+                      config.timerMode === 'countdown'
+                        ? 'border-rose-400 bg-slate-800 text-white'
+                        : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <span className="block font-medium">Reverse Countdown (Birthday)</span>
+                    <span className="block text-[11px] opacity-80 mt-0.5">
+                      Time remaining until Birthday / event
+                    </span>
+                  </button>
+                </div>
+
                 <div
                   className={`grid grid-cols-1 sm:grid-cols-2 gap-4 transition-opacity ${
                     config.pages.counter ? '' : 'opacity-45 pointer-events-none'
                   }`}
                 >
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1.5">Start Date</label>
+                    <label className="block text-xs text-slate-400 mb-1.5">
+                      {config.timerMode === 'countdown' ? 'Birthday / Target Date' : 'Start Date'}
+                    </label>
                     <input
                       type="date"
                       disabled={!config.pages.counter}
@@ -904,7 +1080,11 @@ export function SurpriseEditor({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1.5">Start Time (IST)</label>
+                    <label className="block text-xs text-slate-400 mb-1.5">
+                      {config.timerMode === 'countdown'
+                        ? 'Target Time (IST · e.g. 00:00)'
+                        : 'Start Time (IST)'}
+                    </label>
                     <input
                       type="time"
                       disabled={!config.pages.counter}
@@ -916,7 +1096,8 @@ export function SurpriseEditor({
                 </div>
                 {config.pages.counter && (
                   <p className="text-xs text-slate-400">
-                    Computed anchor: {formatISTDisplay(config.startDate, config.startTime)}
+                    {config.timerMode === 'countdown' ? 'Counting down to: ' : 'Computed anchor: '}
+                    {formatISTDisplay(config.startDate, config.startTime)}
                   </p>
                 )}
               </div>
@@ -1359,9 +1540,49 @@ export function SurpriseEditor({
               </div>
             </div>
 
-            {/* 4 Surprise Reveal Experiences + Gallery Mode */}
+            {/* 6 Starting Screen 3D Hero Objects + Surprise Reveal + Atmosphere + Gallery Mode */}
             <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-5">
               <div>
+                <div className="flex items-center gap-2 mb-1.5">
+                  <Sparkles className="w-4 h-4 text-rose-300" />
+                  <h3 className="text-sm font-semibold text-white">
+                    Starting Screen Object (Welcome Hero — Dil / Cake / Gift / Lantern)
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-400 mb-3">
+                  Choose what appears on the very first welcome screen instead of a fixed 3D Heart. Smart Match auto-adapts to Brother, Sister, Birthday, Anniversary, Love Letter, and Parents.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {(Object.keys(WELCOME_VISUALS) as WelcomeVisualId[]).map((vid) => {
+                    const spec = WELCOME_VISUALS[vid];
+                    const selected = (config.welcomeVisual || 'auto') === vid;
+                    return (
+                      <button
+                        key={vid}
+                        type="button"
+                        onClick={() => setConfig({ ...config, welcomeVisual: vid })}
+                        className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                          selected
+                            ? 'border-rose-400 bg-slate-800/80'
+                            : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-medium text-white">{spec.name}</p>
+                          {vid === 'auto' && (
+                            <span className="text-[11px] font-medium text-rose-300">
+                              → {WELCOME_VISUALS[resolvedWelcomeVisual].name.replace('3D ', '')}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-400 mt-1 leading-relaxed">{spec.description}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-800">
                 <div className="flex items-center gap-2 mb-3">
                   <Gift className="w-4 h-4 text-rose-300" />
                   <h3 className="text-sm font-semibold text-white">Surprise Type & Interactive Reveal</h3>
@@ -1775,7 +1996,11 @@ export function SurpriseEditor({
                       02 // TIMER
                     </p>
                     <p className="text-sm font-semibold tabular-nums">
-                      {config.pages.counter ? '24d : 06h' : 'Timer Off'}
+                      {!config.pages.counter
+                        ? 'Timer Off'
+                        : config.timerMode === 'countdown'
+                          ? '05d : 11h Left'
+                          : '24d : 06h'}
                     </p>
                   </div>
                 </div>
@@ -1792,10 +2017,14 @@ export function SurpriseEditor({
                       className="text-[10px] tracking-widest uppercase mb-1"
                       style={{ color: previewSurface.textAccent }}
                     >
-                      01 · Time
+                      {config.timerMode === 'countdown' ? '01 · Countdown' : '01 · Time'}
                     </p>
                     <p className="text-xs font-semibold tabular-nums">
-                      {config.pages.counter ? `Since ${config.startDate}` : 'Timer Off'}
+                      {!config.pages.counter
+                        ? 'Timer Off'
+                        : config.timerMode === 'countdown'
+                          ? `To ${config.startDate}`
+                          : `Since ${config.startDate}`}
                     </p>
                   </div>
                   <div
@@ -1854,7 +2083,7 @@ export function SurpriseEditor({
                 </div>
               )}
 
-              <div className="text-center pt-1">
+              <div className="text-center pt-1 space-y-1.5">
                 <span
                   className="inline-block px-5 py-2.5 rounded-xl text-xs font-medium"
                   style={
@@ -1873,6 +2102,12 @@ export function SurpriseEditor({
                 >
                   {revealLabelMap[config.revealStyle || 'envelope']}
                 </span>
+                <p
+                  className="text-[11px] opacity-80"
+                  style={{ color: previewSurface.textAccent }}
+                >
+                  Welcome Hero: {resolvedWelcomeLabel}
+                </p>
               </div>
             </div>
           </div>

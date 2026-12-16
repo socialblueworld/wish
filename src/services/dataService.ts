@@ -50,6 +50,7 @@ function normalizeSurprise(row: Record<string, unknown>, photos: SurprisePhoto[]
     recipientName: String(row.recipientName ?? row.recipient_name ?? ''),
     title: String(row.title ?? ''),
     isActive: Boolean(row.isActive ?? row.is_active ?? true),
+    viewCount: Number(row.view_count ?? row.viewCount ?? 0),
     config: mergeConfig(row.config as Partial<SurpriseConfig> | undefined),
     photos: photos.sort((a, b) => a.displayOrder - b.displayOrder),
     createdAt: String(row.createdAt ?? row.created_at ?? new Date().toISOString()),
@@ -148,9 +149,65 @@ export async function signOutAdmin(): Promise<void> {
   localAdminEmail = null;
 }
 
-// Public Fetch by slug (returns null if missing or disabled)
-export async function fetchPublicSurprise(slug: string | null): Promise<Surprise | null> {
+export interface PublicSurpriseResult {
+  status: 'ok' | 'unavailable' | 'expired' | 'limit_reached';
+  surprise: Surprise | null;
+}
+
+function parseExpiresAtMs(raw?: string): number | null {
+  if (!raw || !raw.trim()) return null;
+  const trimmed = raw.trim();
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)
+    ? `${trimmed}:00+05:30`
+    : trimmed;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+const openResultDedup = new Map<
+  string,
+  { ts: number; promise: Promise<PublicSurpriseResult> }
+>();
+
+async function performPublicSurpriseFetch(slug: string | null): Promise<PublicSurpriseResult> {
   if (isSupabaseConfigured && supabase) {
+    // Prefer atomic Postgres RPC (handles cross-device open counting & auto-deactivation)
+    const { data: rpcData, error: rpcError } = await supabase.rpc('open_public_surprise', {
+      target_slug: slug ? slug.toLowerCase() : null,
+    });
+
+    if (!rpcError && rpcData && typeof rpcData === 'object') {
+      const payload = rpcData as {
+        status?: string;
+        surprise?: Record<string, unknown>;
+        photos?: Array<Record<string, unknown>>;
+      };
+
+      if (payload.status === 'expired') {
+        return { status: 'expired', surprise: null };
+      }
+      if (payload.status === 'limit_reached') {
+        return { status: 'limit_reached', surprise: null };
+      }
+      if (payload.status === 'ok' && payload.surprise) {
+        const rawMedia = Array.isArray(payload.photos) ? payload.photos : [];
+        const photos: SurprisePhoto[] = rawMedia
+          .filter((m) => m.media_type === 'photo')
+          .map((m) => ({
+            id: String(m.id),
+            url: String(m.storage_path),
+            caption: String(m.caption ?? ''),
+            displayOrder: Number(m.display_order ?? 0),
+          }));
+        return {
+          status: 'ok',
+          surprise: normalizeSurprise(payload.surprise, photos),
+        };
+      }
+      return { status: 'unavailable', surprise: null };
+    }
+
+    // Graceful fallback if migration 002 has not been run yet in Supabase SQL Editor
     let query = supabase
       .from('surprises')
       .select('*, surprise_media(*)')
@@ -163,7 +220,9 @@ export async function fetchPublicSurprise(slug: string | null): Promise<Surprise
     }
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return null;
+    if (error || !data || data.length === 0) {
+      return { status: 'unavailable', surprise: null };
+    }
 
     const row = data[0] as Record<string, unknown>;
     const rawMedia = (row.surprise_media as Array<Record<string, unknown>>) || [];
@@ -176,16 +235,57 @@ export async function fetchPublicSurprise(slug: string | null): Promise<Surprise
         displayOrder: Number(m.display_order ?? 0),
       }));
 
-    return normalizeSurprise(row, photos);
+    const surprise = normalizeSurprise(row, photos);
+    const expiresMs = parseExpiresAtMs(surprise.config.expiresAt);
+    if (expiresMs !== null && Date.now() >= expiresMs) {
+      return { status: 'expired', surprise: null };
+    }
+
+    const maxViews = surprise.config.maxViews;
+    if (typeof maxViews === 'number' && maxViews > 0 && typeof window !== 'undefined') {
+      const storageKey = `sc_fallback_views_${surprise.id}`;
+      const localCount = Number(window.localStorage.getItem(storageKey) || '0');
+      if (localCount >= maxViews) {
+        return { status: 'limit_reached', surprise: null };
+      }
+      window.localStorage.setItem(storageKey, String(localCount + 1));
+    }
+
+    return { status: 'ok', surprise };
   }
 
   const qs = slug ? `?s=${encodeURIComponent(slug)}` : '';
   const res = await fetch(`/api/public/surprise${qs}`);
-  if (!res.ok) return null;
+  if (!res.ok) {
+    try {
+      const errBody = (await res.json()) as { reason?: string };
+      if (errBody.reason === 'expired') return { status: 'expired', surprise: null };
+      if (errBody.reason === 'limit_reached') return { status: 'limit_reached', surprise: null };
+    } catch {
+      // Ignore parse error
+    }
+    return { status: 'unavailable', surprise: null };
+  }
   const data = (await res.json()) as { surprise?: Record<string, unknown> };
-  if (!data.surprise) return null;
+  if (!data.surprise) return { status: 'unavailable', surprise: null };
   const rawPhotos = (data.surprise.photos as SurprisePhoto[]) || [];
-  return normalizeSurprise(data.surprise, rawPhotos);
+  return {
+    status: 'ok',
+    surprise: normalizeSurprise(data.surprise, rawPhotos),
+  };
+}
+
+// Public Fetch by slug (dedupes rapid StrictMode double-mounts within 2s)
+export function fetchPublicSurprise(slug: string | null): Promise<PublicSurpriseResult> {
+  const key = slug ? slug.toLowerCase() : '__default__';
+  const now = Date.now();
+  const cached = openResultDedup.get(key);
+  if (cached && now - cached.ts < 2000) {
+    return cached.promise;
+  }
+  const promise = performPublicSurpriseFetch(slug);
+  openResultDedup.set(key, { ts: now, promise });
+  return promise;
 }
 
 // Admin: list all surprises
@@ -258,21 +358,48 @@ export async function createSurprise(input: SurpriseInput): Promise<Surprise> {
   return normalizeSurprise(data.surprise, (data.surprise.photos as SurprisePhoto[]) || []);
 }
 
-export async function updateSurprise(id: string, input: SurpriseInput): Promise<Surprise> {
+export async function updateSurprise(
+  id: string,
+  input: SurpriseInput,
+  options?: { resetViews?: boolean }
+): Promise<Surprise> {
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase
+    const basePayload = {
+      slug: input.slug.toLowerCase(),
+      recipient_name: input.recipientName,
+      title: input.title,
+      is_active: input.isActive,
+      config: input.config,
+    };
+
+    const payloadWithReset = options?.resetViews
+      ? { ...basePayload, view_count: 0 }
+      : basePayload;
+
+    let { data, error } = await supabase
       .from('surprises')
-      .update({
-        slug: input.slug.toLowerCase(),
-        recipient_name: input.recipientName,
-        title: input.title,
-        is_active: input.isActive,
-        config: input.config,
-      })
+      .update(payloadWithReset)
       .eq('id', id)
       .select()
       .single();
+
+    // Retry cleanly without view_count if migration 002 hasn't been applied yet
+    if (error && options?.resetViews && error.message.toLowerCase().includes('view_count')) {
+      const retry = await supabase
+        .from('surprises')
+        .update(basePayload)
+        .eq('id', id)
+        .select()
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+
     if (error || !data) throw new Error(error?.message || 'Failed to update surprise.');
+
+    if (options?.resetViews && typeof window !== 'undefined') {
+      window.localStorage.removeItem(`sc_fallback_views_${id}`);
+    }
 
     // Sync photos cleanly
     await supabase.from('surprise_media').delete().eq('surprise_id', id).eq('media_type', 'photo');
@@ -293,7 +420,10 @@ export async function updateSurprise(id: string, input: SurpriseInput): Promise<
 
   const res = await localFetch(`/api/admin/surprises/${encodeURIComponent(id)}`, {
     method: 'PUT',
-    body: JSON.stringify(input),
+    body: JSON.stringify({
+      ...input,
+      resetViews: Boolean(options?.resetViews),
+    }),
   });
   const data = (await res.json()) as { surprise?: Record<string, unknown>; error?: string };
   if (!res.ok || !data.surprise) throw new Error(data.error || 'Failed to update surprise.');
