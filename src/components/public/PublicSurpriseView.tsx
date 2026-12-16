@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
-import { Cake, Flame, Gift, Heart, Mail, Sparkles, Star, Sun, X } from 'lucide-react';
+import { Cake, Crown, Disc3, Flame, Gift, Heart, Mail, Sparkles, Star, Sun, X } from 'lucide-react';
 import {
   DEFAULT_SURPRISE_CONFIG,
   FONTS,
@@ -14,6 +14,10 @@ import type { Surprise, SurpriseConfig, SurprisePageToggles } from '../../types/
 import { soundEngine } from '../../utils/soundEngine';
 import { BirthdayCakeScene, type CakeStage } from '../three/BirthdayCakeScene';
 import { EnvelopeTeddyScene, type EnvelopeStage } from '../three/EnvelopeTeddyScene';
+import {
+  FriendshipVaultScene,
+  type FriendshipVaultStage,
+} from '../three/FriendshipVaultScene';
 import { GiftBoxScene, type GiftBoxStage } from '../three/GiftBoxScene';
 import { RomanticBackdropCanvas } from '../three/RomanticBackdropCanvas';
 import { SkyLanternScene, type LanternStage } from '../three/SkyLanternScene';
@@ -68,7 +72,10 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
     const style = fillAccent
       ? { color: surface.textAccent, fill: surface.textAccent }
       : { color: surface.textAccent };
-    if (relation === 'brother' || relation === 'friend' || relation === 'sibling') {
+    if (relation === 'friend') {
+      return <Crown className={className} style={style} aria-hidden="true" />;
+    }
+    if (relation === 'brother' || relation === 'sibling') {
       return <Star className={className} style={style} aria-hidden="true" />;
     }
     if (relation === 'father' || relation === 'parents') {
@@ -88,6 +95,8 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
         return <Flame className={className} style={style} aria-hidden="true" />;
       case 'envelope':
         return <Mail className={className} style={style} aria-hidden="true" />;
+      case 'bestie-vinyl':
+        return <Disc3 className={className} style={style} aria-hidden="true" />;
       case 'star-trophy':
         return (
           <Star
@@ -114,6 +123,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
   const [giftStage, setGiftStage] = useState<GiftBoxStage>('idle');
   const [lanternStage, setLanternStage] = useState<LanternStage>('idle');
   const [cakeStage, setCakeStage] = useState<CakeStage>('idle');
+  const [vaultStage, setVaultStage] = useState<FriendshipVaultStage>('idle');
   const [hasInteracted, setHasInteracted] = useState(false);
   const [showFinalModal, setShowFinalModal] = useState(false);
   const [confettiActive, setConfettiActive] = useState(false);
@@ -264,6 +274,32 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
     );
   };
 
+  const handleVaultLaunch = () => {
+    if (vaultStage !== 'idle') return;
+    setHasInteracted(true);
+    clearSequenceTimers();
+
+    setVaultStage('charge');
+    soundEngine.playSlot('giftOpen', config.sounds);
+
+    timersRef.current.push(
+      window.setTimeout(() => {
+        setVaultStage('burst');
+        setConfettiActive(true);
+        soundEngine.playSlot('friendFireworks', config.sounds);
+      }, 650),
+      window.setTimeout(() => {
+        setVaultStage('celebrate');
+        soundEngine.playSlot('teddyReveal', config.sounds);
+      }, 1900),
+      window.setTimeout(() => setVaultStage('ready'), 3100),
+      window.setTimeout(() => {
+        setConfettiActive(false);
+        setPhase('story');
+      }, 5000)
+    );
+  };
+
   const handleFinalSurprise = () => {
     soundEngine.playSlot('finalSurprise', config.sounds);
     setConfettiActive(true);
@@ -341,11 +377,22 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
     ready: 'Turning to your story…',
   };
 
+  const vaultStepCaption: Record<FriendshipVaultStage, string> = {
+    idle: recipientName
+      ? `Bhaichara Vault ready for ${recipientName} — tap for the 3D Fist-Bump & Crown`
+      : 'Tap the 3D Vault for the Bhaichara Fist-Bump & Fireworks',
+    charge: 'Charging the Bhaichara Fist-Bump…',
+    burst: 'BHAICHARA ON TOP! 🤜🤛👑 Launching fireworks…',
+    celebrate: 'Royal Crown unlocked — Real ones stay on top forever!',
+    ready: 'Turning to our Mixtape story…',
+  };
+
   const hasVoiceCard = Boolean(pages.voiceNote && config.sounds.voiceNote);
   const hasScratchCard = Boolean(pages.scratchCard && config.scratchNote?.secretText?.trim());
   const isBentoDesign = surface.designId === 'minimal-bento';
   const isEditorialDesign = surface.designId === 'editorial-magazine';
   const isScrapbookDesign = surface.designId === 'scrapbook-polaroid';
+  const isMixtapeDesign = surface.designId === 'retro-mixtape';
   const bentoGridBg =
     'linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)';
 
@@ -514,7 +561,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
         }
       />
       {(phase === 'story' ||
-        (phase === 'welcome' && surface.designId !== 'romantic-glass') ||
+        (phase === 'welcome' && (surface.designId !== 'romantic-glass' || isMixtapeDesign)) ||
         (phase === 'envelope' &&
           (revealStyle === 'balloon-pop' || revealStyle === 'star-constellation'))) && (
         <AmbientEffectsCanvas
@@ -853,6 +900,106 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                   </div>
                 </div>
               </motion.main>
+            ) : isMixtapeDesign ? (
+              /* RETRO MIXTAPE LOUNGE COVER — 3D SPINNING VINYL + SOUND EQUALIZER DECK */
+              <motion.main
+                initial={{ opacity: 0 }}
+                animate={{ opacity: isLeavingWelcome ? 0 : 1 }}
+                transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                className="relative min-h-screen w-full flex flex-col items-center justify-between px-5 py-9 sm:py-12 overflow-hidden"
+              >
+                <WelcomeHeartCanvas
+                  theme={theme}
+                  visual={welcomeVisual}
+                  isTransitioningOut={isLeavingWelcome}
+                />
+
+                {/* Top Mixtape Side A Bar */}
+                <div className="relative z-10 w-full max-w-2xl flex items-center justify-between gap-4 pt-1">
+                  <div className="inline-flex items-center gap-2 text-xs uppercase tracking-widest" style={{ color: theme.textAccent }}>
+                    {(relation === 'friend' || relation === 'brother' || config.occasion === 'friendship') && (
+                      <Crown className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {relation === 'friend' || relation === 'brother' || config.occasion === 'friendship'
+                        ? 'Side A · Bhaichara On Top'
+                        : `Side A · ${occasionLabel}`}
+                    </span>
+                  </div>
+                  <div className="flex items-end gap-1 h-4" aria-hidden="true">
+                    {[0.45, 0.9, 0.65, 1.0, 0.55].map((hScale, barIdx) => (
+                      <motion.span
+                        key={barIdx}
+                        animate={{ scaleY: [0.35, hScale, 0.4] }}
+                        transition={{
+                          repeat: Infinity,
+                          duration: 0.9 + barIdx * 0.14,
+                          ease: 'easeInOut',
+                        }}
+                        className="w-1 h-4 rounded-full origin-bottom"
+                        style={{ backgroundColor: theme.textAccent }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Bottom Opaque Liner Card (Zero backdrop-filter over WebGL) */}
+                <div
+                  className="relative z-10 max-w-xl w-full mx-auto rounded-2xl border p-6 sm:p-8 text-center mt-auto"
+                  style={{
+                    backgroundColor: 'rgba(11, 15, 26, 0.92)',
+                    borderColor: surface.cardBorder,
+                    boxShadow: surface.cardShadow,
+                  }}
+                >
+                  {recipientName && (
+                    <p
+                      className="text-xs tracking-widest uppercase mb-2"
+                      style={{ color: theme.textAccent, fontFamily: font.bodyFont }}
+                    >
+                      Mixtape Edition For {recipientName}
+                    </p>
+                  )}
+
+                  <h1
+                    className="font-semibold tracking-tight text-balance mb-2.5"
+                    style={{
+                      fontFamily: font.displayFont,
+                      fontSize: 'clamp(1.85rem, 4.2vw, 2.85rem)',
+                      color: theme.textPrimary,
+                    }}
+                  >
+                    {config.welcomeHeading}
+                  </h1>
+
+                  <p
+                    className="opacity-90 max-w-md mx-auto mb-6 leading-relaxed"
+                    style={{
+                      fontFamily: font.bodyFont,
+                      fontSize: textSize.bodyText,
+                      color: theme.textSecondary,
+                    }}
+                  >
+                    {config.welcomeSubtitle}
+                  </p>
+
+                  <motion.button
+                    type="button"
+                    onClick={handleEnterSurprise}
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.96 }}
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl font-medium text-sm sm:text-base transition-shadow focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
+                    style={{
+                      background: theme.buttonBg,
+                      color: theme.buttonText,
+                      boxShadow: theme.buttonGlow,
+                    }}
+                  >
+                    <Disc3 className="w-5 h-5" aria-hidden="true" />
+                    <span>{config.enterButtonText}</span>
+                  </motion.button>
+                </div>
+              </motion.main>
             ) : (
               /* VELVET GLOW COVER — 3D FLOATING CRYSTAL HEART */
               <motion.main
@@ -961,7 +1108,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       ? 'Interactive 3D sky lanterns'
                       : revealStyle === 'cake-candles'
                         ? 'Interactive 3D birthday cake'
-                        : 'Interactive 3D love envelope'
+                        : revealStyle === 'friendship-vault'
+                          ? 'Interactive 3D friendship vault'
+                          : 'Interactive 3D love envelope'
                 }
               >
                 <div className="absolute inset-0">
@@ -982,6 +1131,12 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       theme={theme}
                       stage={cakeStage}
                       onCakeClick={handleCakeBlow}
+                    />
+                  ) : revealStyle === 'friendship-vault' ? (
+                    <FriendshipVaultScene
+                      theme={theme}
+                      stage={vaultStage}
+                      onVaultClick={handleVaultLaunch}
                     />
                   ) : (
                     <EnvelopeTeddyScene
@@ -1004,7 +1159,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                         ? lanternStepCaption[lanternStage]
                         : revealStyle === 'cake-candles'
                           ? cakeStepCaption[cakeStage]
-                          : envelopeStepCaption[envelopeStage]}
+                          : revealStyle === 'friendship-vault'
+                            ? vaultStepCaption[vaultStage]
+                            : envelopeStepCaption[envelopeStage]}
                   </p>
                 </div>
 
@@ -1016,7 +1173,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       ? lanternStage
                       : revealStyle === 'cake-candles'
                         ? cakeStage
-                        : envelopeStage) === 'idle' ? (
+                        : revealStyle === 'friendship-vault'
+                          ? vaultStage
+                          : envelopeStage) === 'idle' ? (
                     <button
                       type="button"
                       onClick={
@@ -1026,7 +1185,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                             ? handleLanternLight
                             : revealStyle === 'cake-candles'
                               ? handleCakeBlow
-                              : handleEnvelopeOpen
+                              : revealStyle === 'friendship-vault'
+                                ? handleVaultLaunch
+                                : handleEnvelopeOpen
                       }
                       className="px-7 py-3.5 rounded-2xl font-medium text-sm sm:text-base inline-flex items-center gap-2 transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
                       style={{
@@ -1038,6 +1199,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       {revealStyle === 'sky-lanterns' && (
                         <Flame className="w-4 h-4" aria-hidden="true" />
                       )}
+                      {revealStyle === 'friendship-vault' && (
+                        <Sparkles className="w-4 h-4" aria-hidden="true" />
+                      )}
                       <span>
                         {revealStyle === 'gift-box'
                           ? 'Unwrap Gift Box ♡'
@@ -1045,7 +1209,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                             ? 'Light & Release Lanterns ✨'
                             : revealStyle === 'cake-candles'
                               ? 'Blow Out Candles 🎂'
-                              : 'Open Envelope ♡'}
+                              : revealStyle === 'friendship-vault'
+                                ? 'Fist-Bump & Launch Fireworks 🤜🤛'
+                                : 'Open Envelope ♡'}
                       </span>
                     </button>
                   ) : (revealStyle === 'gift-box'
@@ -1054,7 +1220,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                         ? lanternStage
                         : revealStyle === 'cake-candles'
                           ? cakeStage
-                          : envelopeStage) === 'ready' ? (
+                          : revealStyle === 'friendship-vault'
+                            ? vaultStage
+                            : envelopeStage) === 'ready' ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -1365,6 +1533,129 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                       </div>
                     )}
                   </div>
+                ) : isMixtapeDesign ? (
+                  /* 4. RETRO MIXTAPE LOUNGE — SIDE A & SIDE B TRACKLIST DECK */
+                  <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
+                    <header
+                      className="rounded-2xl border p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4"
+                      style={{
+                        backgroundColor: surface.cardBg,
+                        borderColor: surface.cardBorder,
+                        boxShadow: surface.cardShadow,
+                      }}
+                    >
+                      <div>
+                        <p
+                          className="text-xs uppercase tracking-widest mb-1.5 inline-flex items-center gap-1.5"
+                          style={{ color: surface.textAccent }}
+                        >
+                          {(relation === 'friend' || relation === 'brother' || config.occasion === 'friendship') && (
+                            <Crown className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                          <span>
+                            {recipientName ? `Mixtape For ${recipientName}` : 'Friendship Mixtape'} ·{' '}
+                            {relation === 'friend' || relation === 'brother' || config.occasion === 'friendship'
+                              ? 'Bhaichara On Top'
+                              : occasionLabel}
+                          </span>
+                        </p>
+                        <h1
+                          className="text-2xl sm:text-4xl font-semibold tracking-tight"
+                          style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
+                        >
+                          {surprise.title || config.welcomeHeading}
+                        </h1>
+                      </div>
+
+                      <div className="flex items-end gap-1.5 h-6" aria-hidden="true">
+                        {[0.5, 0.95, 0.6, 1.0, 0.72, 0.45].map((hScale, barIdx) => (
+                          <motion.span
+                            key={barIdx}
+                            animate={{ scaleY: [0.3, hScale, 0.35] }}
+                            transition={{
+                              repeat: Infinity,
+                              duration: 0.85 + barIdx * 0.12,
+                              ease: 'easeInOut',
+                            }}
+                            className="w-1.5 h-6 rounded-full origin-bottom"
+                            style={{ backgroundColor: surface.textAccent }}
+                          />
+                        ))}
+                      </div>
+                    </header>
+
+                    {(pages.counter || pages.message) && (
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                        {pages.counter && (
+                          <div
+                            className={`${
+                              pages.message ? 'lg:col-span-5' : 'lg:col-span-12'
+                            } rounded-2xl border p-6 sm:p-7 flex flex-col justify-between`}
+                            style={{
+                              backgroundColor: surface.cardBg,
+                              borderColor: surface.cardBorder,
+                              boxShadow: surface.cardShadow,
+                            }}
+                          >
+                            <p
+                              className="text-xs uppercase tracking-widest pb-3 mb-4 border-b"
+                              style={{ color: surface.textAccent, borderColor: surface.dividerColor }}
+                            >
+                              Track 01 · Friendship Clock
+                            </p>
+                            <ElapsedStoryCounter
+                              startDate={config.startDate}
+                              startTime={config.startTime}
+                              timerMode={config.timerMode || 'elapsed'}
+                              heading={config.timerHeading}
+                              subtitle={config.timerSubtitle}
+                              surface={surface}
+                              font={font}
+                              textSize={textSize}
+                              compact
+                            />
+                          </div>
+                        )}
+
+                        {pages.message && (
+                          <div className={pages.counter ? 'lg:col-span-7' : 'lg:col-span-12'}>
+                            {renderPersonalMessageCard(true)}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(hasScratchCard || hasVoiceCard) && (
+                      <div
+                        className={`grid grid-cols-1 ${
+                          hasScratchCard && hasVoiceCard ? 'md:grid-cols-2' : ''
+                        } gap-6 items-stretch`}
+                      >
+                        {hasScratchCard && (
+                          <ScratchRevealCard
+                            scratchNote={config.scratchNote}
+                            sounds={config.sounds}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                            compact
+                          />
+                        )}
+                        {hasVoiceCard && (
+                          <VoiceCassettePlayer
+                            voiceUrl={config.sounds.voiceNote}
+                            label={config.sounds.voiceNoteLabel}
+                            recipientName={recipientName}
+                            theme={theme}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                            compact
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   /* 4. VELVET GLOW — CINEMATIC VERTICAL FLOW */
                   <>
@@ -1616,13 +1907,15 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                 className="text-2xl sm:text-3xl font-semibold mb-4 text-balance"
                 style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
               >
-                {relation === 'brother' || relation === 'friend' || relation === 'sibling'
-                  ? 'Cheers To Always ✨'
-                  : relation === 'father' || relation === 'parents'
-                    ? 'With Gratitude Always 💛'
-                    : relation === 'mother'
-                      ? 'Forever Loved, Maa ♡'
-                      : 'For Always ♡'}
+                {relation === 'friend'
+                  ? 'Bhaichara On Top Forever 👑'
+                  : relation === 'brother' || relation === 'sibling'
+                    ? 'Cheers To Always ✨'
+                    : relation === 'father' || relation === 'parents'
+                      ? 'With Gratitude Always 💛'
+                      : relation === 'mother'
+                        ? 'Forever Loved, Maa ♡'
+                        : 'For Always ♡'}
               </h3>
 
               <p

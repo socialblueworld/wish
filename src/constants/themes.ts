@@ -304,6 +304,13 @@ export const PAGE_DESIGNS: Record<PageDesignId, PageDesignSpec> = {
     description: 'Sleek multi-column bento showcase arranging counter, letter, scratch card, and audio cleanly.',
     isLightPaper: false,
   },
+  'retro-mixtape': {
+    id: 'retro-mixtape',
+    name: 'Retro Mixtape Lounge',
+    subtitle: 'Collectible vinyl deck, equalizer bars & Side A / B tracks',
+    description: 'Vibrant midnight lounge crafted for best friends with 3D spinning vinyl, tracklist chapters & dynamic energy.',
+    isLightPaper: false,
+  },
 };
 
 export interface AmbientEffectSpec {
@@ -342,6 +349,11 @@ export const AMBIENT_EFFECTS: Record<AmbientEffectId, AmbientEffectSpec> = {
     id: 'confetti',
     name: 'Celebration Ribbons',
     description: 'Festive shimmering metallic streamers and party sparkles floating down.',
+  },
+  fireworks: {
+    id: 'fireworks',
+    name: 'Fireworks & Spark Trails',
+    description: 'Vibrant night-sky rockets blooming into colorful radial starburst sparks & drifting embers.',
   },
 };
 
@@ -387,15 +399,28 @@ export const WELCOME_VISUALS: Record<WelcomeVisualId, WelcomeVisualSpec> = {
     name: '3D Luminous Star',
     description: 'Faceted golden crystal star inside rotating gyroscopic rings.',
   },
+  'bestie-vinyl': {
+    id: 'bestie-vinyl',
+    name: '3D Crowned Bestie Vinyl',
+    description: 'Spinning grooved vinyl LP, metallic tonearm & levitating Golden Crown On Top.',
+  },
 };
 
 export function resolveWelcomeVisual(
-  config: Pick<SurpriseConfig, 'welcomeVisual' | 'recipientRelation' | 'occasion' | 'revealStyle'>
+  config: Pick<SurpriseConfig, 'welcomeVisual' | 'recipientRelation' | 'occasion' | 'revealStyle' | 'pageDesign'>
 ): Exclude<WelcomeVisualId, 'auto'> {
   if (config.welcomeVisual && config.welcomeVisual !== 'auto') {
     return config.welcomeVisual;
   }
 
+  if (
+    config.revealStyle === 'friendship-vault' ||
+    config.recipientRelation === 'friend' ||
+    config.occasion === 'friendship' ||
+    config.pageDesign === 'retro-mixtape'
+  ) {
+    return 'bestie-vinyl';
+  }
   if (config.revealStyle === 'cake-candles' || config.recipientRelation === 'sister' || config.recipientRelation === 'sibling') {
     return 'cake';
   }
@@ -418,8 +443,6 @@ export function resolveWelcomeVisual(
     config.revealStyle === 'balloon-pop' ||
     config.occasion === 'anniversary' ||
     config.occasion === 'celebration' ||
-    config.occasion === 'friendship' ||
-    config.recipientRelation === 'friend' ||
     config.recipientRelation === 'boyfriend' ||
     config.recipientRelation === 'mother'
   ) {
@@ -497,6 +520,23 @@ export function resolveSurfaceTokens(
       textAccent: theme.textAccent,
       subtleSurface: 'rgba(255, 255, 255, 0.05)',
       dividerColor: 'rgba(255, 255, 255, 0.1)',
+      radiusClass: 'rounded-2xl',
+    };
+  }
+
+  if (designId === 'retro-mixtape') {
+    return {
+      designId,
+      isLightPaper: false,
+      pageBg: `radial-gradient(circle at 20% 15%, ${theme.heartHex}24 0%, transparent 46%), radial-gradient(circle at 82% 80%, ${theme.ribbonHex}22 0%, transparent 48%), #0A0D16`,
+      cardBg: 'rgba(15, 20, 34, 0.92)',
+      cardBorder: `${theme.heartHex}40`,
+      cardShadow: `0 22px 54px -20px ${theme.heartEmissiveHex}55`,
+      textPrimary: '#F8FAFC',
+      textSecondary: '#CBD5E1',
+      textAccent: theme.textAccent,
+      subtleSurface: 'rgba(255, 255, 255, 0.06)',
+      dividerColor: `${theme.heartHex}2E`,
       radiusClass: 'rounded-2xl',
     };
   }
@@ -789,26 +829,26 @@ export const OCCASION_TEMPLATES: Record<OccasionId, OccasionTemplate> = {
   },
   friendship: {
     id: 'friendship',
-    name: 'Friendship Pack',
-    tagline: 'Balloon pop party reveal, inside-joke capsules & scrapbook memories',
-    revealStyle: 'balloon-pop',
+    name: 'Bhaichara & Friendship Pack',
+    tagline: '3D Crowned Vinyl, 3D Fist-Bump Vault & Fireworks, Retro Mixtape & vouchers',
+    revealStyle: 'friendship-vault',
     galleryStyle: 'polaroid-stack',
-    pageDesign: 'scrapbook-polaroid',
+    pageDesign: 'retro-mixtape',
     theme: 'moonlit-ocean',
     font: 'modern',
-    welcomeHeading: 'To My Favorite Human! 🌟',
-    welcomeSubtitle: 'Years of laughs, chaos, and showing up no matter what.',
-    enterButtonText: 'Open your friend pack',
-    timerHeading: 'Hours of Friendship & Counting ✨',
+    welcomeHeading: 'Bhaichara On Top! 🤜🤛',
+    welcomeSubtitle: 'Day-one loyalty, endless late-night chaos, and always standing solid no matter what.',
+    enterButtonText: 'Drop the Fist-Bump',
+    timerHeading: 'Time Since Bhaichara Locked In 👑',
     timerSubtitle: 'Every hangout turned into a core memory.',
-    messageHeading: 'Honestly Grateful For You 🤝',
+    messageHeading: 'To My Real One, Always 🤝',
     specialMessage:
-      'Rarely do you meet someone who understands half a sentence, laughs at the worst jokes, and still stands solidly in your corner on tough days.\n\nThank you for being a true friend through every season.',
-    finalButtonText: 'Cheers To Us ✨',
+      'Rarely do you meet someone who understands half a sentence, backs you up without asking twice, and laughs at the worst jokes.\n\nNo matter what changes, real ones stay real. Bhaichara always on top!',
+    finalButtonText: 'Bhaichara On Top 👑',
     finalNote:
-      'No matter where life gets busy, you always have a front-row seat in my life. Here is to a hundred more random adventures!',
+      'No matter where life gets busy, you always have a front-row seat in my corner. Real brotherhood stays on top forever!',
     scratchNote: {
-      heading: 'Bestie Secret Dare',
+      heading: 'Bhaichara Secret Pass',
       coverLabel: 'Scratch to reveal your friend perk',
       secretText: 'Redeem anytime: 1 emergency chai/coffee run + zero-judgment rant session!',
     },
@@ -1222,19 +1262,19 @@ export const RECIPIENT_PRESETS: Record<RecipientRelationId, RecipientPreset> = {
   },
   friend: {
     id: 'friend',
-    label: 'Friend / Bestie',
-    shortTag: 'Balloon Pop · Scrapbook · Confetti',
-    description: 'Playful balloon-pop party reveal, scrapbook journal, streamers & friendship vouchers.',
+    label: 'Friend / Bhaichara',
+    shortTag: '3D Fist-Bump & Crown · Mixtape · Fireworks',
+    description: '3D Crowned spinning vinyl, Brotherhood Fist-Bump 3D vault with shockwave & fireworks, Retro Mixtape & vouchers.',
     occasion: 'friendship',
-    pageDesign: 'scrapbook-polaroid',
-    revealStyle: 'balloon-pop',
-    ambientEffect: 'confetti',
+    pageDesign: 'retro-mixtape',
+    revealStyle: 'friendship-vault',
+    ambientEffect: 'fireworks',
     galleryStyle: 'polaroid-stack',
     theme: 'emerald-forest',
     font: 'modern',
     welcomeHeading: OCCASION_TEMPLATES.friendship.welcomeHeading,
     welcomeSubtitle: OCCASION_TEMPLATES.friendship.welcomeSubtitle,
-    enterButtonText: 'Pop & open your surprise',
+    enterButtonText: 'Drop the Bhaichara Vault',
     timerHeading: OCCASION_TEMPLATES.friendship.timerHeading,
     timerSubtitle: OCCASION_TEMPLATES.friendship.timerSubtitle,
     messageHeading: OCCASION_TEMPLATES.friendship.messageHeading,

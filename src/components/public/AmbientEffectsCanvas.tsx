@@ -18,7 +18,14 @@ export function resolveEffectiveAmbientEffect(
 ): Exclude<AmbientEffectId, 'auto'> {
   if (effect && effect !== 'auto') return effect;
 
-  if (relation === 'brother' || relation === 'friend' || relation === 'sibling') {
+  if (
+    relation === 'friend' ||
+    occasion === 'friendship' ||
+    surface.designId === 'retro-mixtape'
+  ) {
+    return 'fireworks';
+  }
+  if (relation === 'brother' || relation === 'sibling') {
     return 'confetti';
   }
   if (relation === 'father' || relation === 'parents') {
@@ -34,7 +41,7 @@ export function resolveEffectiveAmbientEffect(
     return 'hearts';
   }
 
-  if (occasion === 'birthday' || occasion === 'friendship') return 'confetti';
+  if (occasion === 'birthday') return 'confetti';
   if (occasion === 'gratitude' || surface.designId === 'scrapbook-polaroid') return 'sakura';
   if (
     occasion === 'anniversary' ||
@@ -104,6 +111,38 @@ export function AmbientEffectsCanvas({
       life: 0,
       cooldown: 110,
     };
+
+    interface FireworkRocket {
+      x: number;
+      y: number;
+      vy: number;
+      targetY: number;
+      color: string;
+      cooldown: number;
+      active: boolean;
+    }
+    interface FireworkSpark {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      life: number;
+      size: number;
+      color: string;
+    }
+    const rockets: FireworkRocket[] =
+      mode === 'fireworks'
+        ? Array.from({ length: 3 }, (_, idx) => ({
+            x: width * (0.2 + Math.random() * 0.6),
+            y: height + 20,
+            vy: -(7.5 + Math.random() * 3.5),
+            targetY: height * (0.18 + Math.random() * 0.28),
+            color: palette[idx % palette.length],
+            cooldown: idx * 38,
+            active: false,
+          }))
+        : [];
+    const fireworkSparks: FireworkSpark[] = [];
 
     let rafId = 0;
     let tick = 0;
@@ -201,8 +240,8 @@ export function AmbientEffectsCanvas({
           ctx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
-        } else if (mode === 'starlight') {
-          drawStar(p.x, p.y, p.size * 0.65, pulseAlpha * 1.1, p.color);
+        } else if (mode === 'starlight' || mode === 'fireworks') {
+          drawStar(p.x, p.y, p.size * 0.65, pulseAlpha * (mode === 'fireworks' ? 0.75 : 1.1), p.color);
         } else {
           ctx.save();
           ctx.translate(p.x, p.y);
@@ -211,6 +250,78 @@ export function AmbientEffectsCanvas({
           ctx.globalAlpha = baseAlpha;
           ctx.fillStyle = p.color;
           ctx.fillRect(-p.size * 0.45, -p.size * 0.22, p.size * 0.9, p.size * 0.44);
+          ctx.restore();
+        }
+      }
+
+      // Sky-rockets and bursting sparks in fireworks mode
+      if (mode === 'fireworks') {
+        for (const r of rockets) {
+          if (!r.active) {
+            r.cooldown -= 1;
+            if (r.cooldown <= 0) {
+              r.active = true;
+              r.x = width * (0.14 + Math.random() * 0.72);
+              r.y = height + 10;
+              r.vy = -(7.5 + Math.random() * 3.2);
+              r.targetY = height * (0.15 + Math.random() * 0.3);
+              r.color = palette[Math.floor(Math.random() * palette.length)];
+            }
+          } else {
+            r.y += r.vy;
+            ctx.save();
+            const trailGrad = ctx.createLinearGradient(r.x, r.y, r.x, r.y + 28);
+            trailGrad.addColorStop(0, r.color);
+            trailGrad.addColorStop(1, 'transparent');
+            ctx.strokeStyle = trailGrad;
+            ctx.globalAlpha = surface.isLightPaper ? 0.55 : 0.85;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(r.x, r.y);
+            ctx.lineTo(r.x, r.y + 28);
+            ctx.stroke();
+            ctx.restore();
+
+            if (r.y <= r.targetY) {
+              r.active = false;
+              r.cooldown = 75 + Math.floor(Math.random() * 85);
+              const sparkCount = 18;
+              for (let sIdx = 0; sIdx < sparkCount; sIdx++) {
+                const ang = (sIdx / sparkCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+                const spd = 2.1 + Math.random() * 3.4;
+                fireworkSparks.push({
+                  x: r.x,
+                  y: r.y,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd,
+                  life: 1,
+                  size: 2.2 + Math.random() * 2.4,
+                  color: palette[(sIdx + Math.floor(Math.random() * palette.length)) % palette.length],
+                });
+              }
+            }
+          }
+        }
+
+        for (let i = fireworkSparks.length - 1; i >= 0; i--) {
+          const sp = fireworkSparks[i];
+          sp.x += sp.vx;
+          sp.y += sp.vy;
+          sp.vx *= 0.97;
+          sp.vy = sp.vy * 0.97 + 0.055;
+          sp.life -= 0.018;
+
+          if (sp.life <= 0) {
+            fireworkSparks.splice(i, 1);
+            continue;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, sp.life * (surface.isLightPaper ? 0.65 : 0.92));
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.size * sp.life, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
         }
       }

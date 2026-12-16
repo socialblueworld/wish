@@ -36,7 +36,8 @@ export type PageDesignId =
   | 'romantic-glass'
   | 'editorial-magazine'
   | 'scrapbook-polaroid'
-  | 'minimal-bento';
+  | 'minimal-bento'
+  | 'retro-mixtape';
 
 export type RevealStyleId =
   | 'envelope'
@@ -44,7 +45,8 @@ export type RevealStyleId =
   | 'sky-lanterns'
   | 'balloon-pop'
   | 'cake-candles'
-  | 'star-constellation';
+  | 'star-constellation'
+  | 'friendship-vault';
 
 export type WelcomeVisualId =
   | 'auto'
@@ -53,7 +55,8 @@ export type WelcomeVisualId =
   | 'gift-box'
   | 'lantern'
   | 'envelope'
-  | 'star-trophy';
+  | 'star-trophy'
+  | 'bestie-vinyl';
 
 export type AmbientEffectId =
   | 'auto'
@@ -61,7 +64,8 @@ export type AmbientEffectId =
   | 'fireflies'
   | 'sakura'
   | 'starlight'
-  | 'confetti';
+  | 'confetti'
+  | 'fireworks';
 
 export type GalleryStyleId = 'carousel' | 'polaroid-stack';
 
@@ -73,6 +77,7 @@ export type SoundSlot =
   | 'balloonPop'
   | 'candleBlow'
   | 'starConnect'
+  | 'friendFireworks'
   | 'teddyReveal'
   | 'photoMemory'
   | 'finalSurprise'
@@ -121,6 +126,7 @@ export interface SurpriseSounds {
   balloonPop?: string;
   candleBlow?: string;
   starConnect?: string;
+  friendFireworks?: string;
   teddyReveal?: string;
   photoMemory?: string;
   finalSurprise?: string;

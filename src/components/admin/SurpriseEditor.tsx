@@ -153,10 +153,11 @@ const SOUND_SLOTS: Array<{ key: SoundSlot; label: string; hint: string }> = [
   { key: 'balloonPop', label: '5. Balloon Pop Party', hint: 'Played when tapping celebration balloons' },
   { key: 'candleBlow', label: '6. Birthday Cake Candles', hint: 'Played when blowing out 3D birthday candles' },
   { key: 'starConnect', label: '7. Constellation Star Chime', hint: 'Played when connecting stars in the constellation' },
-  { key: 'teddyReveal', label: '8. Keepsake & Scratch Reveal', hint: 'Played when keepsake or scratch note unlocks' },
-  { key: 'photoMemory', label: '9. Photo Memory Interaction', hint: 'Played when browsing or zooming photos' },
-  { key: 'finalSurprise', label: '10. Final Surprise Button', hint: 'Played when opening the final note' },
-  { key: 'keepSmile', label: '11. Keep This Smile Button', hint: 'Played when closing the final note' },
+  { key: 'friendFireworks', label: '8. Friendship Vault Fireworks', hint: 'Played when launching 3D friendship fireworks' },
+  { key: 'teddyReveal', label: '9. Keepsake & Scratch Reveal', hint: 'Played when keepsake or scratch note unlocks' },
+  { key: 'photoMemory', label: '10. Photo Memory Interaction', hint: 'Played when browsing or zooming photos' },
+  { key: 'finalSurprise', label: '11. Final Surprise Button', hint: 'Played when opening the final note' },
+  { key: 'keepSmile', label: '12. Keep This Smile Button', hint: 'Played when closing the final note' },
 ];
 
 export function SurpriseEditor({
@@ -244,6 +245,7 @@ export function SurpriseEditor({
       recipientRelation: preset.id,
       occasion: preset.occasion,
       pageDesign: preset.pageDesign,
+      welcomeVisual: 'auto',
       revealStyle: preset.revealStyle,
       ambientEffect: preset.ambientEffect,
       galleryStyle: preset.galleryStyle,
@@ -272,7 +274,9 @@ export function SurpriseEditor({
       ...prev,
       occasion: tpl.id,
       pageDesign: tpl.pageDesign,
+      welcomeVisual: 'auto',
       revealStyle: tpl.revealStyle,
+      ambientEffect: tpl.id === 'friendship' ? 'fireworks' : 'auto',
       galleryStyle: tpl.galleryStyle,
       theme: tpl.theme,
       font: tpl.font,
@@ -617,6 +621,7 @@ export function SurpriseEditor({
     'balloon-pop': 'Balloon Pop Party',
     'cake-candles': '3D Birthday Cake & Candles',
     'star-constellation': 'Starlight Constellation',
+    'friendship-vault': '3D Bhaichara Fist-Bump, Crown & Fireworks',
   };
 
   const resolvedWelcomeVisual = resolveWelcomeVisual(config);
@@ -1620,6 +1625,11 @@ export function SurpriseEditor({
                         title: 'Starlight Constellation',
                         desc: 'Connect glowing stars in the night sky to trace a luminous constellation.',
                       },
+                      {
+                        id: 'friendship-vault',
+                        title: '3D Bhaichara Fist-Bump & Fireworks',
+                        desc: 'Twin 3D golden fists bump with a shockwave as a Royal Crown rises on top with fireworks.',
+                      },
                     ] as Array<{ id: RevealStyleId; title: string; desc: string }>
                   ).map((opt) => (
                     <button
@@ -2047,6 +2057,35 @@ export function SurpriseEditor({
                       {config.specialMessage}
                     </p>
                   </div>
+                </div>
+              ) : previewSurface.designId === 'retro-mixtape' ? (
+                <div
+                  className="rounded-xl p-3.5 border text-left space-y-2"
+                  style={{
+                    backgroundColor: previewSurface.cardBg,
+                    borderColor: previewSurface.cardBorder,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-[10px] uppercase tracking-widest font-medium"
+                      style={{ color: previewSurface.textAccent }}
+                    >
+                      Side A · Friendship Mixtape
+                    </span>
+                    <span className="flex items-end gap-0.5 h-3" aria-hidden="true">
+                      <span className="w-0.5 h-2 rounded-full" style={{ backgroundColor: previewSurface.textAccent }} />
+                      <span className="w-0.5 h-3 rounded-full" style={{ backgroundColor: previewSurface.textAccent }} />
+                      <span className="w-0.5 h-1.5 rounded-full" style={{ backgroundColor: previewSurface.textAccent }} />
+                      <span className="w-0.5 h-2.5 rounded-full" style={{ backgroundColor: previewSurface.textAccent }} />
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold truncate" style={{ fontFamily: previewFont.displayFont }}>
+                    Track 01 · {config.messageHeading}
+                  </p>
+                  <p className="text-[11px] line-clamp-2" style={{ color: previewSurface.textSecondary }}>
+                    {config.specialMessage}
+                  </p>
                 </div>
               ) : (
                 <div

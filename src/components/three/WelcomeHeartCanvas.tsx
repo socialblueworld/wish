@@ -35,6 +35,72 @@ function createStarShape(outerR = 1.05, innerR = 0.46, points = 5): THREE.Shape 
   return shape;
 }
 
+function createVinylRecordTexture(
+  accentHex: string,
+  emissiveHex: string,
+  anisotropy: number
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#0d111d';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle sheen highlights across vinyl
+  const sheenGrad = ctx.createLinearGradient(0, 0, 512, 512);
+  sheenGrad.addColorStop(0, 'rgba(255,255,255,0.08)');
+  sheenGrad.addColorStop(0.5, 'rgba(255,255,255,0.0)');
+  sheenGrad.addColorStop(1, 'rgba(255,255,255,0.08)');
+  ctx.fillStyle = sheenGrad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Concentric LP microgrooves
+  for (let r = 104; r < 248; r += 3) {
+    ctx.beginPath();
+    ctx.arc(256, 256, r, 0, Math.PI * 2);
+    ctx.strokeStyle = r % 9 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.045)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Outer gold groove trim
+  ctx.beginPath();
+  ctx.arc(256, 256, 245, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(247, 208, 138, 0.55)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Center vinyl label disc
+  const labelGrad = ctx.createRadialGradient(256, 256, 12, 256, 256, 98);
+  labelGrad.addColorStop(0, '#f7d08a');
+  labelGrad.addColorStop(0.55, accentHex);
+  labelGrad.addColorStop(1, emissiveHex);
+  ctx.fillStyle = labelGrad;
+  ctx.beginPath();
+  ctx.arc(256, 256, 98, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Label inner gold band
+  ctx.beginPath();
+  ctx.arc(256, 256, 78, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Center spindle hole
+  ctx.fillStyle = '#0d111d';
+  ctx.beginPath();
+  ctx.arc(256, 256, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = anisotropy;
+  return tex;
+}
+
 export function WelcomeHeartCanvas({
   theme,
   visual = 'heart',
@@ -194,6 +260,9 @@ export function WelcomeHeartCanvas({
     let ringB: THREE.Mesh | null = null;
     let ribbonMesh: THREE.Mesh | null = null;
     let crestSpinMesh: THREE.Mesh | null = null;
+    let vinylDiscGroup: THREE.Group | null = null;
+    let tonearmGroup: THREE.Group | null = null;
+    let vinylCrownGroup: THREE.Group | null = null;
     const candleFlames: THREE.Mesh[] = [];
 
     if (visual === 'cake') {
@@ -460,6 +529,145 @@ export function WelcomeHeartCanvas({
       ringB.rotation.x = -Math.PI * 0.28;
       ringB.rotation.z = Math.PI * 0.18;
       heroGroup.add(ringB);
+    } else if (visual === 'bestie-vinyl') {
+      // Spinning 3D Bestie Vinyl LP Record, Metallic Tonearm & Orbiting Star Charms
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      const vinylTex = createVinylRecordTexture(
+        themeRef.current.heartHex,
+        themeRef.current.heartEmissiveHex,
+        maxAniso
+      );
+      const vinylEdgeMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#0f1422'),
+        roughness: 0.22,
+        metalness: 0.35,
+        clearcoat: 0.9,
+      });
+      const vinylFaceMat = new THREE.MeshPhysicalMaterial({
+        map: vinylTex,
+        roughness: 0.24,
+        metalness: 0.22,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.12,
+      });
+
+      const vinylTilt = new THREE.Group();
+      vinylTilt.rotation.x = Math.PI * 0.34;
+      vinylTilt.rotation.z = -0.14;
+      heroGroup.add(vinylTilt);
+
+      vinylDiscGroup = new THREE.Group();
+      vinylTilt.add(vinylDiscGroup);
+
+      const discGeo = new THREE.CylinderGeometry(1.42, 1.42, 0.058, 64);
+      const labelHubGeo = new THREE.CylinderGeometry(0.46, 0.48, 0.072, 48);
+      const spindleGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.2, 24);
+      const outerRimGeo = new THREE.TorusGeometry(1.43, 0.022, 12, 96);
+      const gyroRingGeo = new THREE.TorusGeometry(1.88, 0.018, 12, 96);
+      const orbitStarGeo = new THREE.ExtrudeGeometry(createStarShape(0.16, 0.07, 5), {
+        depth: 0.045,
+        bevelEnabled: true,
+        bevelSize: 0.015,
+        bevelThickness: 0.015,
+      });
+      orbitStarGeo.center();
+
+      // Tonearm parts
+      const armBaseGeo = new THREE.CylinderGeometry(0.16, 0.2, 0.14, 24);
+      const armShaftGeo = new THREE.CylinderGeometry(0.024, 0.024, 1.24, 16);
+      const counterWeightGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.16, 20);
+      const headShellGeo = new THREE.BoxGeometry(0.11, 0.055, 0.19);
+
+      disposables.push(
+        vinylTex,
+        vinylEdgeMat,
+        vinylFaceMat,
+        discGeo,
+        labelHubGeo,
+        spindleGeo,
+        outerRimGeo,
+        gyroRingGeo,
+        orbitStarGeo,
+        armBaseGeo,
+        armShaftGeo,
+        counterWeightGeo,
+        headShellGeo
+      );
+
+      const discMesh = new THREE.Mesh(discGeo, [vinylEdgeMat, vinylFaceMat, vinylFaceMat]);
+      discMesh.castShadow = !isSoftwareGl;
+      vinylDiscGroup.add(discMesh);
+
+      const labelHub = new THREE.Mesh(labelHubGeo, primaryMat);
+      vinylDiscGroup.add(labelHub);
+
+      const spindle = new THREE.Mesh(spindleGeo, goldMat);
+      spindle.position.y = 0.07;
+      vinylDiscGroup.add(spindle);
+
+      const outerRim = new THREE.Mesh(outerRimGeo, goldMat);
+      outerRim.rotation.x = Math.PI / 2;
+      vinylDiscGroup.add(outerRim);
+
+      // Tonearm turret mounted on upper-right edge
+      const armTurret = new THREE.Mesh(armBaseGeo, goldMat);
+      armTurret.position.set(1.48, 0.08, -0.78);
+      vinylTilt.add(armTurret);
+
+      tonearmGroup = new THREE.Group();
+      tonearmGroup.position.set(1.48, 0.16, -0.78);
+      tonearmGroup.rotation.y = 0.42;
+      vinylTilt.add(tonearmGroup);
+
+      const armShaft = new THREE.Mesh(armShaftGeo, creamMat);
+      armShaft.rotation.x = Math.PI / 2;
+      armShaft.position.z = 0.48;
+      tonearmGroup.add(armShaft);
+
+      const counterWeight = new THREE.Mesh(counterWeightGeo, goldMat);
+      counterWeight.rotation.x = Math.PI / 2;
+      counterWeight.position.z = -0.18;
+      tonearmGroup.add(counterWeight);
+
+      const headShell = new THREE.Mesh(headShellGeo, primaryMat);
+      headShell.position.set(-0.08, -0.02, 1.08);
+      headShell.rotation.y = -0.35;
+      tonearmGroup.add(headShell);
+
+      // Orbiting star ring
+      ringA = new THREE.Mesh(gyroRingGeo, goldMat);
+      ringA.rotation.x = Math.PI * 0.44;
+      ringA.rotation.y = -Math.PI * 0.12;
+      for (let i = 0; i < 5; i++) {
+        const st = new THREE.Mesh(orbitStarGeo, goldMat);
+        const a = (i / 5) * Math.PI * 2;
+        st.position.set(Math.cos(a) * 1.88, Math.sin(a) * 1.88, 0);
+        st.rotation.z = a;
+        ringA.add(st);
+      }
+      heroGroup.add(ringA);
+
+      // Levitating Golden Crown On Top of the Bestie Vinyl
+      vinylCrownGroup = new THREE.Group();
+      vinylCrownGroup.position.set(0, 0.78, 0.28);
+      heroGroup.add(vinylCrownGroup);
+
+      const crownBandGeo = new THREE.CylinderGeometry(0.36, 0.3, 0.11, 24);
+      const crownSpikeGeo = new THREE.ConeGeometry(0.085, 0.25, 4);
+      const crownJewelGeo = new THREE.SphereGeometry(0.044, 12, 12);
+      disposables.push(crownBandGeo, crownSpikeGeo, crownJewelGeo);
+
+      vinylCrownGroup.add(new THREE.Mesh(crownBandGeo, goldMat));
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const spike = new THREE.Mesh(crownSpikeGeo, goldMat);
+        spike.position.set(Math.cos(a) * 0.3, 0.17, Math.sin(a) * 0.3);
+        vinylCrownGroup.add(spike);
+
+        const jewel = new THREE.Mesh(crownJewelGeo, innerMat);
+        jewel.position.set(Math.cos(a) * 0.31, 0.3, Math.sin(a) * 0.31);
+        vinylCrownGroup.add(jewel);
+      }
     } else {
       // Classic 8-Part 3D Iridescent Crystal Heart
       const innerHeartGeo = new THREE.ExtrudeGeometry(createHeartShape(0.64), {
@@ -725,6 +933,12 @@ export function WelcomeHeartCanvas({
         if (ringB) ringB.rotation.z -= dt * 0.24;
         if (ribbonMesh) ribbonMesh.rotation.y -= dt * 0.28;
         if (crestSpinMesh) crestSpinMesh.rotation.y += dt * 0.9;
+        if (vinylDiscGroup) vinylDiscGroup.rotation.y += dt * 1.15;
+        if (tonearmGroup) tonearmGroup.rotation.y = 0.42 + Math.sin(t * 1.1) * 0.045;
+        if (vinylCrownGroup) {
+          vinylCrownGroup.rotation.y += dt * 0.85;
+          vinylCrownGroup.position.y = 0.78 + Math.sin(t * 2.1) * 0.08;
+        }
         glowLight.intensity = 2.6 + Math.sin(t * 2.1) * 0.65;
 
         haloSprite.scale.setScalar(6.5 + Math.sin(t * 2.1) * 0.45);
