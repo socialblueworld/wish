@@ -3,9 +3,11 @@ import type {
   FontId,
   GalleryStyleId,
   OccasionId,
+  PageAnimationId,
   PageDesignId,
   RecipientRelationId,
   RevealStyleId,
+  StorySectionKey,
   SurpriseCapsule,
   SurpriseConfig,
   SurpriseMilestone,
@@ -279,39 +281,106 @@ export const PAGE_DESIGNS: Record<PageDesignId, PageDesignSpec> = {
   'romantic-glass': {
     id: 'romantic-glass',
     name: 'Velvet Glow',
-    subtitle: 'Rich atmospheric gradient & soft glass cards',
-    description: 'Deep jewel-toned canvas with floating 3D starlight and luminous rounded keepsake cards.',
+    subtitle: 'Floating 3D starlight & depth-zoom scroll story',
+    description: 'Deep jewel-toned canvas with centered luminous keepsake cards & ethereal velvet depth transitions.',
     isLightPaper: false,
   },
   'editorial-magazine': {
     id: 'editorial-magazine',
     name: 'Editorial Monograph',
-    subtitle: 'Archival cream paper & crisp serif magazine layout',
-    description: 'Warm museum-grade paper pages with numbered chapters, hairline borders, and print-like typography.',
+    subtitle: 'Interactive 3D flip-book magazine with page turns',
+    description: 'Warm archival paper book spreads with Prev/Next page-flip turns, chapter tabs, and magazine typography.',
     isLightPaper: true,
   },
   'scrapbook-polaroid': {
     id: 'scrapbook-polaroid',
     name: 'Scrapbook Journal',
-    subtitle: 'Kraft parchment, masking tape & ruled letter paper',
-    description: 'Tactile handmade journal look with warm parchment grid, corner tape details, and stitched edges.',
+    subtitle: 'Asymmetric taped collage desk & bouncy paper drop',
+    description: 'Staggered parchment pinboard desk with masking tape strips, ruled letter notes, and tactile spring cards.',
     isLightPaper: true,
   },
   'minimal-bento': {
     id: 'minimal-bento',
     name: 'Architectural Bento',
-    subtitle: 'Dark slate studio grid with structured modular tiles',
-    description: 'Sleek multi-column bento showcase arranging counter, letter, scratch card, and audio cleanly.',
+    subtitle: 'Interactive studio dashboard grid with focus stage',
+    description: 'Modular dark bento tile grid where tapping any chapter opens an animated studio spotlight view.',
     isLightPaper: false,
   },
   'retro-mixtape': {
     id: 'retro-mixtape',
     name: 'Retro Mixtape Lounge',
-    subtitle: 'Collectible vinyl deck, equalizer bars & Side A / B tracks',
-    description: 'Vibrant midnight lounge crafted for best friends with 3D spinning vinyl, tracklist chapters & dynamic energy.',
+    subtitle: 'Playable Side A / B vinyl tracklist & cassette stage',
+    description: 'Interactive midnight mixtape console with track switcher, spinning vinyl & cassette slide animations.',
     isLightPaper: false,
   },
 };
+
+export interface PageAnimationSpec {
+  id: PageAnimationId;
+  name: string;
+  badge: string;
+  description: string;
+}
+
+export const PAGE_ANIMATIONS: Record<PageAnimationId, PageAnimationSpec> = {
+  auto: {
+    id: 'auto',
+    name: 'Smart Match (Auto)',
+    badge: 'Matches Design',
+    description: 'Automatically pairs each Page Design with its own signature transition and chapter animation.',
+  },
+  'book-flip': {
+    id: 'book-flip',
+    name: '3D Book Page Flip',
+    badge: 'Spine Turn',
+    description: 'Realistic 3D perspective page turn from the spine with warm fold shadow.',
+  },
+  'velvet-zoom': {
+    id: 'velvet-zoom',
+    name: 'Velvet Depth Zoom',
+    badge: 'Soft Bloom',
+    description: 'Dreamy camera depth zoom with luminous scale drift and velvet dissolve.',
+  },
+  'card-peel': {
+    id: 'card-peel',
+    name: 'Paper Peel & Spring',
+    badge: 'Tactile Pop',
+    description: 'Playful spring bounce that drops and peels cards naturally onto the desk.',
+  },
+  'curtain-slide': {
+    id: 'curtain-slide',
+    name: 'Architectural Curtain Wipe',
+    badge: 'Studio Wipe',
+    description: 'Precision clipped curtain reveal and geometric slide between sections.',
+  },
+  'vinyl-spin': {
+    id: 'vinyl-spin',
+    name: 'Vinyl Spin & Cassette Slide',
+    badge: 'Deck Motion',
+    description: 'Tilted turntable spin and horizontal deck slide crafted for mixtape tracks.',
+  },
+};
+
+export function resolvePageAnimation(
+  config: Pick<SurpriseConfig, 'pageAnimation' | 'pageDesign'>
+): Exclude<PageAnimationId, 'auto'> {
+  if (config.pageAnimation && config.pageAnimation !== 'auto') {
+    return config.pageAnimation;
+  }
+  switch (config.pageDesign) {
+    case 'editorial-magazine':
+      return 'book-flip';
+    case 'scrapbook-polaroid':
+      return 'card-peel';
+    case 'minimal-bento':
+      return 'curtain-slide';
+    case 'retro-mixtape':
+      return 'vinyl-spin';
+    case 'romantic-glass':
+    default:
+      return 'velvet-zoom';
+  }
+}
 
 export interface AmbientEffectSpec {
   id: AmbientEffectId;
@@ -599,9 +668,41 @@ export const DEFAULT_CAPSULES: SurpriseCapsule[] = [
   },
 ];
 
+export const DEFAULT_SECTION_ORDER: StorySectionKey[] = [
+  'counter',
+  'message',
+  'scratchCard',
+  'capsules',
+  'voiceNote',
+  'timeline',
+  'photos',
+  'finalSurprise',
+];
+
+export function resolveSectionOrder(order?: StorySectionKey[]): StorySectionKey[] {
+  if (!Array.isArray(order) || order.length === 0) {
+    return [...DEFAULT_SECTION_ORDER];
+  }
+  const seen = new Set<StorySectionKey>();
+  const resolved: StorySectionKey[] = [];
+  for (const key of order) {
+    if (DEFAULT_SECTION_ORDER.includes(key) && !seen.has(key)) {
+      seen.add(key);
+      resolved.push(key);
+    }
+  }
+  for (const key of DEFAULT_SECTION_ORDER) {
+    if (!seen.has(key)) {
+      resolved.push(key);
+    }
+  }
+  return resolved;
+}
+
 export const DEFAULT_SURPRISE_CONFIG: SurpriseConfig = {
   recipientRelation: 'special',
   pageDesign: 'romantic-glass',
+  pageAnimation: 'auto',
   occasion: 'love-letter',
   revealStyle: 'envelope',
   welcomeVisual: 'auto',
@@ -642,6 +743,7 @@ export const DEFAULT_SURPRISE_CONFIG: SurpriseConfig = {
     photos: true,
     finalSurprise: true,
   },
+  sectionOrder: DEFAULT_SECTION_ORDER,
   milestones: DEFAULT_MILESTONES,
   capsules: DEFAULT_CAPSULES,
   scratchNote: {

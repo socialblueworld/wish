@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronUp,
   Copy,
   Edit3,
   ExternalLink,
   Eye,
   HelpCircle,
   LogOut,
+  MoreHorizontal,
   Plus,
   Power,
   QrCode,
@@ -44,6 +46,7 @@ export function AdminDashboard() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'disabled'>('all');
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -184,8 +187,8 @@ export function AdminDashboard() {
     <div className="min-h-screen bg-slate-950 text-slate-100">
       {/* 3-Zone Top Bar */}
       <header className="border-b border-slate-800/90 bg-slate-950/95 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
-          <span className="text-base sm:text-lg font-semibold tracking-tight text-white whitespace-nowrap shrink-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
+          <span className="text-sm sm:text-lg font-semibold tracking-tight text-white whitespace-nowrap truncate">
             Secret Countdown Studio
           </span>
 
@@ -214,11 +217,11 @@ export function AdminDashboard() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowDeployGuide(true)}
-              className="md:hidden p-2 rounded-xl border border-slate-800 text-slate-300 hover:text-white cursor-pointer"
+              className="md:hidden min-h-[40px] min-w-[40px] p-2 rounded-xl border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
               aria-label="Deployment guide"
             >
               <HelpCircle className="w-4 h-4" />
@@ -226,16 +229,16 @@ export function AdminDashboard() {
             <button
               type="button"
               onClick={handleLogout}
-              className="px-3.5 py-2 rounded-xl border border-slate-800 hover:bg-slate-900 text-xs font-medium text-slate-300 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[40px] px-3 sm:px-3.5 py-2 rounded-xl border border-slate-800 hover:bg-slate-900 text-xs font-medium text-slate-300 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Sign Out</span>
+              <span className="hidden sm:inline">Sign Out</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
         {editingItem !== null ? (
           <SurpriseEditor
             initialSurprise={editingItem === 'new' ? null : editingItem}
@@ -244,15 +247,15 @@ export function AdminDashboard() {
             onPreview={(draft) => setPreviewSurprise(draft)}
           />
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-5 sm:space-y-8">
             {/* Overview Heading + Primary CTA */}
-            <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div>
-                <h1 className="text-2xl font-semibold tracking-tight text-white">
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-white">
                   Surprises Overview
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                  Signed in as {authStatus.email} ·{' '}
+                <p className="text-xs sm:text-sm text-slate-400 mt-0.5 truncate">
+                  {authStatus.email} ·{' '}
                   {authStatus.backend === 'supabase' ? 'Supabase Cloud' : 'Local Preview Storage'}
                 </p>
               </div>
@@ -260,7 +263,7 @@ export function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setEditingItem('new')}
-                className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>New Surprise</span>
@@ -277,19 +280,22 @@ export function AdminDashboard() {
             )}
 
             {/* 4-Column KPI Strip */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
               {[
-                { label: 'Total Surprises', value: stats.total },
-                { label: 'Active Links', value: stats.active },
-                { label: 'Disabled', value: stats.disabled },
-                { label: 'Updated This Week', value: stats.recent },
+                { label: 'Total', fullLabel: 'Total Surprises', value: stats.total },
+                { label: 'Active', fullLabel: 'Active Links', value: stats.active },
+                { label: 'Disabled', fullLabel: 'Disabled', value: stats.disabled },
+                { label: 'This Week', fullLabel: 'Updated This Week', value: stats.recent },
               ].map((stat) => (
                 <div
-                  key={stat.label}
-                  className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5"
+                  key={stat.fullLabel}
+                  className="rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-900/50 p-3.5 sm:p-5"
                 >
-                  <p className="text-xs text-slate-400">{stat.label}</p>
-                  <p className="text-2xl sm:text-3xl font-semibold text-white mt-1.5 tabular-nums">
+                  <p className="text-xs text-slate-400">
+                    <span className="sm:hidden">{stat.label}</span>
+                    <span className="hidden sm:inline">{stat.fullLabel}</span>
+                  </p>
+                  <p className="text-xl sm:text-3xl font-semibold text-white mt-1 tabular-nums">
                     {stat.value}
                   </p>
                 </div>
@@ -297,8 +303,8 @@ export function AdminDashboard() {
             </div>
 
             {/* Filter & Search Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="relative flex-1 min-w-[220px] max-w-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+              <div className="relative w-full sm:flex-1 sm:max-w-sm">
                 <Search
                   className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
                   aria-hidden="true"
@@ -308,17 +314,17 @@ export function AdminDashboard() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search recipient, slug, or title..."
-                  className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
+                  className="w-full min-h-[44px] pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
                 />
               </div>
 
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+              <div className="grid grid-cols-3 sm:flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
                 {(['all', 'active', 'disabled'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setStatusFilter(tab)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`min-h-[38px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       statusFilter === tab
                         ? 'bg-slate-800 text-white'
                         : 'text-slate-400 hover:text-slate-200'
@@ -399,10 +405,12 @@ export function AdminDashboard() {
                         : 'Active';
                   const isHealthyActive = item.isActive && !isExpiredNow && !isLimitReachedNow;
 
+                  const isExpandedMobile = expandedCardId === item.id;
+
                   return (
                     <div
                       key={item.id}
-                      className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 flex flex-col justify-between gap-4"
+                      className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 sm:p-5 flex flex-col justify-between gap-3.5 sm:gap-4"
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-3">
@@ -436,10 +444,10 @@ export function AdminDashboard() {
                           )}
                           <span aria-hidden="true">·</span>
                           <span>{relationLabel}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{designLabel}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{createdLabel}</span>
+                          <span className="hidden sm:inline" aria-hidden="true">·</span>
+                          <span className="hidden sm:inline">{designLabel}</span>
+                          <span className="hidden sm:inline" aria-hidden="true">·</span>
+                          <span className="hidden sm:inline tabular-nums">{createdLabel}</span>
                           <span aria-hidden="true">·</span>
                           <span className="tabular-nums">
                             {viewCount}
@@ -453,14 +461,132 @@ export function AdminDashboard() {
                               </span>
                             </>
                           )}
-                          <span aria-hidden="true">·</span>
-                          <span>{activePages}/10 chapters</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{item.photos.length} photos</span>
+                          <span className="hidden sm:inline" aria-hidden="true">·</span>
+                          <span className="hidden sm:inline">{activePages}/10 chapters</span>
+                          <span className="hidden sm:inline" aria-hidden="true">·</span>
+                          <span className="hidden sm:inline">{item.photos.length} photos</span>
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800/80">
+                      {/* Mobile Action Strip: Clean 4-button row + expandable secondary actions */}
+                      <div className="sm:hidden pt-3 border-t border-slate-800/80 space-y-2">
+                        <div className="grid grid-cols-4 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingItem(item)}
+                            className="min-h-[42px] px-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/70 text-xs font-medium text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleCopyUrl(item)}
+                            className="min-h-[42px] px-2 rounded-xl border border-slate-800 hover:bg-slate-800 text-xs text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          >
+                            {copiedId === item.id ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setPreviewSurprise(item)}
+                            className="min-h-[42px] px-2 rounded-xl border border-slate-800 hover:bg-slate-800 text-xs text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedCardId(isExpandedMobile ? null : item.id)
+                            }
+                            aria-expanded={isExpandedMobile}
+                            className={`min-h-[42px] px-2 rounded-xl border text-xs inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
+                              isExpandedMobile
+                                ? 'border-rose-400/50 bg-slate-800 text-white'
+                                : 'border-slate-800 text-slate-300 hover:bg-slate-800'
+                            }`}
+                          >
+                            {isExpandedMobile ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <MoreHorizontal className="w-3.5 h-3.5" />
+                            )}
+                            <span>More</span>
+                          </button>
+                        </div>
+
+                        {isExpandedMobile && (
+                          <div className="grid grid-cols-2 gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setQrTarget(item)}
+                              className="min-h-[42px] px-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800 text-xs text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <QrCode className="w-3.5 h-3.5 text-rose-300" />
+                              <span>QR Card</span>
+                            </button>
+
+                            {item.isActive ? (
+                              <a
+                                href={`/?s=${item.slug}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="min-h-[42px] px-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800 text-xs text-slate-200 inline-flex items-center justify-center gap-1.5"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>Open Link</span>
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleToggle(item)}
+                                className="min-h-[42px] px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <Power className="w-3.5 h-3.5" />
+                                <span>Enable Link</span>
+                              </button>
+                            )}
+
+                            {item.isActive && (
+                              <button
+                                type="button"
+                                onClick={() => handleToggle(item)}
+                                className="min-h-[42px] px-3 rounded-xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800 text-xs text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <Power className="w-3.5 h-3.5" />
+                                <span>Disable Link</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(item)}
+                              className={`min-h-[42px] px-3 rounded-xl border border-red-500/25 bg-red-500/10 text-xs text-red-300 inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                                !item.isActive ? 'col-span-2' : ''
+                              }`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Desktop Inline Action Bar */}
+                      <div className="hidden sm:flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800/80">
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"

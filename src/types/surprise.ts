@@ -39,6 +39,14 @@ export type PageDesignId =
   | 'minimal-bento'
   | 'retro-mixtape';
 
+export type PageAnimationId =
+  | 'auto'
+  | 'book-flip'
+  | 'velvet-zoom'
+  | 'card-peel'
+  | 'curtain-slide'
+  | 'vinyl-spin';
+
 export type RevealStyleId =
   | 'envelope'
   | 'gift-box'
@@ -137,6 +145,16 @@ export interface SurpriseSounds {
   voiceNoteLabel?: string;
 }
 
+export type StorySectionKey =
+  | 'counter'
+  | 'message'
+  | 'scratchCard'
+  | 'capsules'
+  | 'voiceNote'
+  | 'timeline'
+  | 'photos'
+  | 'finalSurprise';
+
 export interface SurprisePageToggles {
   welcome: boolean;
   envelope: boolean;
@@ -158,6 +176,7 @@ export interface CustomThemeColors {
 export interface SurpriseConfig {
   recipientRelation: RecipientRelationId;
   pageDesign: PageDesignId;
+  pageAnimation?: PageAnimationId;
   occasion: OccasionId;
   revealStyle: RevealStyleId;
   welcomeVisual?: WelcomeVisualId;
@@ -183,6 +202,7 @@ export interface SurpriseConfig {
   textSize: TextSizeId;
   sounds: SurpriseSounds;
   pages: SurprisePageToggles;
+  sectionOrder?: StorySectionKey[];
   milestones: SurpriseMilestone[];
   capsules: SurpriseCapsule[];
   scratchNote: ScratchNoteConfig;

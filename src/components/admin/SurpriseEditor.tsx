@@ -2,8 +2,12 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
+  ArrowUpDown,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Eye,
   Gift,
@@ -32,17 +36,22 @@ import {
   Users,
   Volume2,
 } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import {
   AMBIENT_EFFECTS,
   DEFAULT_DEMO_PHOTOS,
+  DEFAULT_SECTION_ORDER,
   DEFAULT_SURPRISE_CONFIG,
   FONTS,
   OCCASION_TEMPLATES,
+  PAGE_ANIMATIONS,
   PAGE_DESIGNS,
   RECIPIENT_PRESETS,
   TEXT_SIZES,
   THEMES,
   WELCOME_VISUALS,
+  resolvePageAnimation,
+  resolveSectionOrder,
   resolveSurfaceTokens,
   resolveThemePalette,
   resolveWelcomeVisual,
@@ -53,10 +62,12 @@ import type {
   FontId,
   GalleryStyleId,
   OccasionId,
+  PageAnimationId,
   PageDesignId,
   RecipientRelationId,
   RevealStyleId,
   SoundSlot,
+  StorySectionKey,
   Surprise,
   SurpriseCapsule,
   SurpriseInput,
@@ -74,6 +85,7 @@ import {
 } from '../../utils/lockCrypto';
 import { soundEngine } from '../../utils/soundEngine';
 import { formatISTDisplay } from '../../utils/timeCalc';
+import { PageTurnTransition } from '../public/PageTurnTransition';
 
 interface SurpriseEditorProps {
   initialSurprise: Surprise | null;
@@ -88,62 +100,133 @@ interface SurpriseEditorProps {
 
 type EditorTab = 'story' | 'pages' | 'design' | 'photos' | 'sounds';
 
-const PAGE_ITEMS: Array<{
-  key: keyof SurprisePageToggles;
+type SectionCategoryFilter = 'all' | 'notes' | 'interactive' | 'media';
+
+const OPENING_CHAPTER_SPECS: Array<{
+  key: 'welcome' | 'envelope';
+  stepLabel: string;
   title: string;
   description: string;
+  whereLabel: string;
+  editTab: EditorTab;
+  editTabLabel: string;
 }> = [
   {
     key: 'welcome',
-    title: '1. Welcome Screen (3D Hero Object)',
-    description: 'Full-screen intro with customizable 3D Cake, Gift Box, Lantern, Envelope, Star, or Crystal Heart.',
+    stepLabel: 'Scene 1 · Opening Cover',
+    title: 'Welcome Screen (3D Hero Object)',
+    description:
+      'Very first screen visitors see — 3D Cake, Gift Box, Lantern, Bestie Vinyl, or Crystal Heart with heading & Enter button.',
+    whereLabel: 'First screen before Surprise Reveal',
+    editTab: 'design',
+    editTabLabel: 'Design & Story Tabs',
   },
   {
     key: 'envelope',
-    title: '2. Interactive Surprise Reveal',
-    description: '3D Envelope & Teddy, 3D Gift Box, 3D Sky Lanterns, or Balloon Pop Party.',
-  },
-  {
-    key: 'counter',
-    title: '3. Elapsed Time Counter',
-    description: 'Live Days, Hours, Minutes, and Seconds counter calculated in IST.',
-  },
-  {
-    key: 'message',
-    title: '4. Personal Message Card',
-    description: 'Heartfelt letter section adapted to your chosen page design.',
-  },
-  {
-    key: 'scratchCard',
-    title: '5. Scratch-to-Reveal Love Note',
-    description: 'Tactile metallic foil card the recipient scratches away to read a secret note.',
-  },
-  {
-    key: 'capsules',
-    title: '6. Open-When Keepsakes & Vouchers',
-    description: 'Sealed mini-envelopes & treat vouchers the recipient can tap to unseal.',
-  },
-  {
-    key: 'voiceNote',
-    title: '7. Voice Note Cassette Player',
-    description: 'Animated retro cassette player card (shown whenever a voice note is attached).',
-  },
-  {
-    key: 'timeline',
-    title: '8. Story Milestone Timeline',
-    description: 'Interactive chapter-by-chapter story timeline showing special moments.',
-  },
-  {
-    key: 'photos',
-    title: '9. Photo Memories Gallery',
-    description: 'Switch between draggable Polaroid Stack cards or a Cinematic Carousel.',
-  },
-  {
-    key: 'finalSurprise',
-    title: '10. Final Surprise & Exit Note',
-    description: 'Heart confetti button, final keepsake popup, and exit flow.',
+    stepLabel: 'Scene 2 · 3D Reveal',
+    title: 'Interactive Surprise Reveal',
+    description:
+      'Interactive 3D Envelope, Gift Box, Sky Lanterns, Birthday Cake Candles, Balloon Pop, or Bhaichara Fist-Bump.',
+    whereLabel: 'Plays right after tapping Open Surprise',
+    editTab: 'design',
+    editTabLabel: 'Design Tab',
   },
 ];
+
+const STORY_SECTION_SPECS: Record<
+  StorySectionKey,
+  {
+    shortTitle: string;
+    title: string;
+    description: string;
+    sectionGroup: string;
+    category: Exclude<SectionCategoryFilter, 'all'>;
+    whereLabel: string;
+    editTab: EditorTab;
+    editTabLabel: string;
+  }
+> = {
+  counter: {
+    shortTitle: 'Timer',
+    title: 'Elapsed / Countdown Timer',
+    description: 'Live Days, Hours, Minutes, and Seconds counter calculated in IST (Count Up or Reverse Birthday).',
+    sectionGroup: 'Timer & Notes',
+    category: 'notes',
+    whereLabel: 'Story Page · Timer Block',
+    editTab: 'story',
+    editTabLabel: 'Story Tab',
+  },
+  message: {
+    shortTitle: 'Letter',
+    title: 'Personal Message Card',
+    description: 'Heartfelt personal letter styled automatically to match your chosen Page Design.',
+    sectionGroup: 'Timer & Notes',
+    category: 'notes',
+    whereLabel: 'Story Page · Main Letter Card',
+    editTab: 'story',
+    editTabLabel: 'Story Tab',
+  },
+  scratchCard: {
+    shortTitle: 'Scratch Note',
+    title: 'Scratch-to-Reveal Secret Note',
+    description: 'Tactile metallic foil card the recipient scratches away to reveal a hidden message.',
+    sectionGroup: 'Interactive Keepsakes',
+    category: 'interactive',
+    whereLabel: 'Story Page · Foil Scratch Card',
+    editTab: 'story',
+    editTabLabel: 'Story Tab',
+  },
+  capsules: {
+    shortTitle: 'Open-When',
+    title: 'Open-When Keepsakes & Vouchers',
+    description: 'Sealed mini-envelopes & treat vouchers the recipient taps to unseal one by one.',
+    sectionGroup: 'Interactive Keepsakes',
+    category: 'interactive',
+    whereLabel: 'Story Page · Sealed Cards Grid',
+    editTab: 'story',
+    editTabLabel: 'Story Tab',
+  },
+  voiceNote: {
+    shortTitle: 'Voice Note',
+    title: 'Voice Note Cassette Player',
+    description: 'Animated retro cassette player card (shows whenever you record or upload a voice note).',
+    sectionGroup: 'Memories & Audio',
+    category: 'media',
+    whereLabel: 'Story Page · Cassette Deck',
+    editTab: 'sounds',
+    editTabLabel: 'Audio Tab',
+  },
+  timeline: {
+    shortTitle: 'Timeline',
+    title: 'Story Milestone Timeline',
+    description: 'Chapter-by-chapter story timeline highlighting your favorite dates and shared memories.',
+    sectionGroup: 'Memories & Audio',
+    category: 'media',
+    whereLabel: 'Story Page · Milestone Timeline',
+    editTab: 'story',
+    editTabLabel: 'Story Tab',
+  },
+  photos: {
+    shortTitle: 'Photos',
+    title: 'Photo Memories Gallery',
+    description: 'Draggable Polaroid Card Stack or widescreen Cinematic Carousel with captions.',
+    sectionGroup: 'Memories & Audio',
+    category: 'media',
+    whereLabel: 'Story Page · Photo Gallery',
+    editTab: 'photos',
+    editTabLabel: 'Photos Tab',
+  },
+  finalSurprise: {
+    shortTitle: 'Final Note',
+    title: 'Final Surprise & Exit Note',
+    description: 'Heart confetti finale button, keepsake popup note, and goodbye screen.',
+    sectionGroup: 'Ending Finale',
+    category: 'notes',
+    whereLabel: 'Story Page · Bottom Finale Popup',
+    editTab: 'story',
+    editTabLabel: 'Story Tab',
+  },
+};
 
 const SOUND_SLOTS: Array<{ key: SoundSlot; label: string; hint: string }> = [
   { key: 'enterSurprise', label: '1. Enter Surprise Button', hint: 'Played when clicking the welcome button' },
@@ -172,6 +255,10 @@ export function SurpriseEditor({
   const [uploadingSoundKey, setUploadingSoundKey] = useState<string | null>(null);
   const [photoUrlInput, setPhotoUrlInput] = useState('');
   const [isBgPreviewPlaying, setIsBgPreviewPlaying] = useState(false);
+  const [showOccasionPresets, setShowOccasionPresets] = useState(false);
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
+  const [previewAnimTick, setPreviewAnimTick] = useState(0);
+  const [sectionFilter, setSectionFilter] = useState<SectionCategoryFilter>('all');
   const [error, setError] = useState<string | null>(null);
 
   const [recipientName, setRecipientName] = useState(
@@ -191,6 +278,7 @@ export function SurpriseEditor({
       ...DEFAULT_SURPRISE_CONFIG.pages,
       ...(initialSurprise?.config?.pages ?? {}),
     },
+    sectionOrder: resolveSectionOrder(initialSurprise?.config?.sectionOrder),
     scratchNote: {
       ...DEFAULT_SURPRISE_CONFIG.scratchNote,
       ...(initialSurprise?.config?.scratchNote ?? {}),
@@ -310,6 +398,48 @@ export function SurpriseEditor({
         ...prev.pages,
         [key]: nextVal,
       },
+    }));
+  };
+
+  const moveStorySection = (key: StorySectionKey, dir: -1 | 1) => {
+    const current = resolveSectionOrder(config.sectionOrder);
+    const idx = current.indexOf(key);
+    if (idx === -1) return;
+    const target = idx + dir;
+    if (target < 0 || target >= current.length) return;
+    const next = [...current];
+    const [moved] = next.splice(idx, 1);
+    next.splice(target, 0, moved);
+    setConfig((prev) => ({
+      ...prev,
+      sectionOrder: next,
+    }));
+  };
+
+  const sortStorySections = (mode: 'default' | 'memories-first' | 'active-first') => {
+    const current = resolveSectionOrder(config.sectionOrder);
+    let next: StorySectionKey[];
+    if (mode === 'default') {
+      next = [...DEFAULT_SECTION_ORDER];
+    } else if (mode === 'memories-first') {
+      next = [
+        'photos',
+        'timeline',
+        'voiceNote',
+        'message',
+        'counter',
+        'scratchCard',
+        'capsules',
+        'finalSurprise',
+      ];
+    } else {
+      const activeKeys = current.filter((k) => config.pages[k]);
+      const disabledKeys = current.filter((k) => !config.pages[k]);
+      next = [...activeKeys, ...disabledKeys];
+    }
+    setConfig((prev) => ({
+      ...prev,
+      sectionOrder: next,
     }));
   };
 
@@ -626,6 +756,8 @@ export function SurpriseEditor({
 
   const resolvedWelcomeVisual = resolveWelcomeVisual(config);
   const resolvedWelcomeLabel = WELCOME_VISUALS[resolvedWelcomeVisual]?.name || '3D Welcome Hero';
+  const resolvedPageAnimation = resolvePageAnimation(config);
+  const resolvedPageAnimLabel = PAGE_ANIMATIONS[resolvedPageAnimation]?.name || 'Book Page Flip';
 
   const startingSceneLabel = config.pages.welcome
     ? `Welcome Screen (${resolvedWelcomeLabel})`
@@ -633,34 +765,65 @@ export function SurpriseEditor({
       ? revealLabelMap[config.revealStyle || 'envelope']
       : 'Story Chapters';
 
+  const orderedStoryKeys = resolveSectionOrder(config.sectionOrder);
+  const enabledStoryOrderKeys = orderedStoryKeys.filter((k) => config.pages[k]);
+  const storyPositionMap = enabledStoryOrderKeys.reduce(
+    (acc, key, idx) => {
+      acc[key] = idx + 1;
+      return acc;
+    },
+    {} as Partial<Record<StorySectionKey, number>>
+  );
+
+  const getSectionWhereText = (key: StorySectionKey) => {
+    const pos = storyPositionMap[key];
+    return pos
+      ? `Wishing Page · Story Section #${pos} (Active)`
+      : 'Wishing Page · Hidden (Enable in Chapters)';
+  };
+
+  const filteredStoryKeys =
+    sectionFilter === 'all'
+      ? orderedStoryKeys
+      : orderedStoryKeys.filter((k) => STORY_SECTION_SPECS[k].category === sectionFilter);
+
   const safeVoiceUrl = sanitizeMediaUrl(config.sounds.voiceNote);
   const recMin = String(Math.floor(recordingSeconds / 60)).padStart(2, '0');
   const recSec = String(recordingSeconds % 60).padStart(2, '0');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6 pb-24 sm:pb-6">
       {/* Editor Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-slate-800">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onCancel}
-            className="p-2 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="min-h-[42px] min-w-[42px] p-2 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
             aria-label="Back to surprises list"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div>
-            <h2 className="text-lg sm:text-xl font-semibold text-white">
-              {initialSurprise ? `Editing: ${initialSurprise.recipientName}` : 'Create New Surprise'}
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-xl font-semibold text-white truncate">
+              {initialSurprise ? `Edit: ${initialSurprise.recipientName}` : 'New Surprise'}
             </h2>
-            <p className="text-xs text-slate-400">
-              {slug ? `Public URL: /?s=${slugify(slug)}` : 'Pick who it is for, page design, surprise style & personal story'}
+            <p className="text-xs text-slate-400 truncate">
+              {slug ? `/?s=${slugify(slug)}` : 'Choose recipient, design & story'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => onPreview(buildDraftSurprise())}
+          className="sm:hidden min-h-[40px] px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Preview</span>
+        </button>
+
+        <div className="hidden sm:flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => onPreview(buildDraftSurprise())}
@@ -691,15 +854,25 @@ export function SurpriseEditor({
         </div>
       )}
 
-      {/* Segmented Studio Navigation */}
-      <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
+      {/* Segmented Studio Navigation: single-row horizontal scroll on mobile */}
+      <div className="flex sm:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 overflow-x-auto no-scrollbar w-full sm:w-auto">
         {(
           [
-            { id: 'story', label: 'Who & Story', icon: Heart },
-            { id: 'design', label: 'Page Design & Surprise', icon: Layout },
-            { id: 'pages', label: `Chapters & Lock (${enabledPagesCount}/${totalPages})`, icon: SlidersHorizontal },
-            { id: 'photos', label: `Photos (${photos.length})`, icon: ImagePlus },
-            { id: 'sounds', label: 'Voice & Music', icon: Volume2 },
+            { id: 'story', shortLabel: 'Story', label: 'Who & Story', icon: Heart },
+            { id: 'design', shortLabel: 'Design', label: 'Page Design & Surprise', icon: Layout },
+            {
+              id: 'pages',
+              shortLabel: `Chapters (${enabledPagesCount})`,
+              label: `Chapters & Lock (${enabledPagesCount}/${totalPages})`,
+              icon: SlidersHorizontal,
+            },
+            {
+              id: 'photos',
+              shortLabel: `Photos (${photos.length})`,
+              label: `Photos (${photos.length})`,
+              icon: ImagePlus,
+            },
+            { id: 'sounds', shortLabel: 'Audio', label: 'Voice & Music', icon: Volume2 },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -709,14 +882,15 @@ export function SurpriseEditor({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-[40px] px-3 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 sm:gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 active
                   ? 'bg-slate-800 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Icon className="w-4 h-4" aria-hidden="true" />
-              <span>{tab.label}</span>
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="sm:hidden">{tab.shortLabel}</span>
+              <span className="hidden sm:inline">{tab.label}</span>
             </button>
           );
         })}
@@ -724,9 +898,9 @@ export function SurpriseEditor({
 
       {/* TAB 1: RECIPIENT CATEGORY, OCCASION PRESETS, STORY & CAPSULES */}
       {activeTab === 'story' && (
-        <div className="space-y-6">
-          {/* Recipient Presets: Friend, GF, BF, Parents, Sibling, Special */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-3.5">
+        <div className="space-y-5 sm:space-y-6">
+          {/* Recipient Presets: compact 2-col grid on mobile */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-rose-300" aria-hidden="true" />
@@ -734,12 +908,12 @@ export function SurpriseEditor({
                   Who is this surprise for?
                 </h3>
               </div>
-              <span className="text-xs text-slate-400">
-                Select a person to auto-load matching page design, reveal animation & personal copy
+              <span className="hidden sm:inline text-xs text-slate-400">
+                Auto-loads matching page design, reveal animation & personal copy
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
               {(Object.keys(RECIPIENT_PRESETS) as RecipientRelationId[]).map((rid) => {
                 const preset = RECIPIENT_PRESETS[rid];
                 const selected = config.recipientRelation === rid;
@@ -748,26 +922,24 @@ export function SurpriseEditor({
                     key={rid}
                     type="button"
                     onClick={() => applyRecipientPreset(rid)}
-                    className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                    className={`text-left p-3 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
                       selected
                         ? 'border-rose-400 bg-slate-800/90 shadow-md'
                         : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-sm font-semibold text-white">
+                    <div className="flex items-center justify-between gap-1.5 mb-0.5 sm:mb-1">
+                      <span className="text-xs sm:text-sm font-semibold text-white truncate">
                         {preset.label}
                       </span>
                       {selected && (
-                        <span className="text-[11px] font-medium text-rose-300">
-                          Selected
-                        </span>
+                        <span className="w-2 h-2 rounded-full bg-rose-400 shrink-0 sm:hidden" />
                       )}
                     </div>
-                    <p className="text-[11px] font-medium text-slate-300 mb-1">
+                    <p className="text-[11px] font-medium text-slate-300 line-clamp-1 sm:mb-1">
                       {preset.shortTag}
                     </p>
-                    <p className="text-xs text-slate-400 leading-relaxed">
+                    <p className="hidden sm:block text-xs text-slate-400 leading-relaxed line-clamp-2">
                       {preset.description}
                     </p>
                   </button>
@@ -776,49 +948,80 @@ export function SurpriseEditor({
             </div>
           </div>
 
-          {/* Occasion Templates */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-rose-300" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-white">Surprise Occasion Presets</h3>
+          {/* Occasion Templates: collapsible for faster mobile editing */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowOccasionPresets((v) => !v)}
+              aria-expanded={showOccasionPresets}
+              className="w-full min-h-[40px] flex items-center justify-between gap-3 text-left cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-rose-300 shrink-0" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-white">Occasion Templates</h3>
+                </div>
+                <p className="text-xs text-slate-400 mt-0.5 truncate">
+                  Active: {OCCASION_TEMPLATES[config.occasion]?.name || 'Custom'} · Tap to switch preset
+                </p>
               </div>
-              <span className="text-xs text-slate-400">
-                Optional starter templates for specific occasions
+              <span className="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-950/70 text-xs text-slate-300 inline-flex items-center gap-1 shrink-0">
+                <span>{showOccasionPresets ? 'Hide' : 'Choose'}</span>
+                {showOccasionPresets ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
               </span>
-            </div>
+            </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {(Object.keys(OCCASION_TEMPLATES) as OccasionId[]).map((oid) => {
-                const tpl = OCCASION_TEMPLATES[oid];
-                const selected = config.occasion === oid;
-                return (
-                  <button
-                    key={oid}
-                    type="button"
-                    onClick={() => applyOccasionTemplate(oid)}
-                    className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
-                      selected
-                        ? 'border-rose-400 bg-slate-800/80'
-                        : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-sm font-medium text-white">{tpl.name}</span>
-                      {selected && (
-                        <span className="text-[11px] font-medium text-rose-300">Active</span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-400 leading-relaxed">{tpl.tagline}</p>
-                  </button>
-                );
-              })}
-            </div>
+            {showOccasionPresets && (
+              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3 pt-2 border-t border-slate-800/80">
+                {(Object.keys(OCCASION_TEMPLATES) as OccasionId[]).map((oid) => {
+                  const tpl = OCCASION_TEMPLATES[oid];
+                  const selected = config.occasion === oid;
+                  return (
+                    <button
+                      key={oid}
+                      type="button"
+                      onClick={() => {
+                        applyOccasionTemplate(oid);
+                        setShowOccasionPresets(false);
+                      }}
+                      className={`text-left p-3 sm:p-3.5 rounded-xl border transition-all cursor-pointer ${
+                        selected
+                          ? 'border-rose-400 bg-slate-800/80'
+                          : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <span className="text-xs sm:text-sm font-medium text-white truncate">
+                          {tpl.name}
+                        </span>
+                        {selected && (
+                          <span className="text-[11px] font-medium text-rose-300 shrink-0">
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] sm:text-xs text-slate-400 leading-relaxed line-clamp-2">
+                        {tpl.tagline}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-4">
-              <h3 className="text-sm font-semibold text-white">Identity & Link</h3>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Identity & Link</h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Page Setup · Sets public link (/?s=...) and recipient title across all scenes
+                </p>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1005,6 +1208,9 @@ export function SurpriseEditor({
                     <h4 className="text-xs font-semibold text-slate-200">
                       Live Countdown / Elapsed Timer (Asia/Kolkata IST)
                     </h4>
+                    <p className="text-[11px] text-rose-300/90 mt-0.5">
+                      {getSectionWhereText('counter')}
+                    </p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
                       {!config.pages.counter
                         ? 'Deactivated — timer and date are hidden for visitors.'
@@ -1108,9 +1314,14 @@ export function SurpriseEditor({
               </div>
 
               <div className="pt-3 border-t border-slate-800 space-y-3">
-                <h4 className="text-xs font-semibold text-slate-200">
-                  Scratch-to-Reveal Hidden Note
-                </h4>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-semibold text-slate-200">
+                    Scratch-to-Reveal Hidden Note
+                  </h4>
+                  <span className="text-[11px] text-rose-300/90">
+                    {getSectionWhereText('scratchCard')}
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">Card Heading</label>
@@ -1160,8 +1371,13 @@ export function SurpriseEditor({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-4">
-              <h3 className="text-sm font-semibold text-white">Welcome & Personal Notes</h3>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-white">Welcome & Personal Notes</h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Scene 1 (Welcome Cover) · {getSectionWhereText('message')} · Finale Popup
+                </p>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1289,6 +1505,9 @@ export function SurpriseEditor({
                 <Mail className="w-4 h-4 text-rose-300" aria-hidden="true" />
                 <div>
                   <h3 className="text-sm font-semibold text-white">Open-When Keepsakes & Vouchers</h3>
+                  <p className="text-[11px] text-rose-300/90 mt-0.5">
+                    {getSectionWhereText('capsules')}
+                  </p>
                   <p className="text-xs text-slate-400 mt-0.5">
                     Interactive sealed cards visitors tap to unseal (great for dates, friend treats, or appreciation notes).
                   </p>
@@ -1389,6 +1608,9 @@ export function SurpriseEditor({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-white">Story Timeline Milestones</h3>
+                <p className="text-[11px] text-rose-300/90 mt-0.5">
+                  {getSectionWhereText('timeline')}
+                </p>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Chapters shown on the vertical story timeline. Reorder, edit, or add as many as you like.
                 </p>
@@ -1508,23 +1730,68 @@ export function SurpriseEditor({
 
       {/* TAB 2: PAGE DESIGN, REVEAL TYPES & COLOR THEMES */}
       {activeTab === 'design' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-7 space-y-6">
-            {/* 4 Page Design Layouts */}
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-2">
-                <Layout className="w-4 h-4 text-rose-300" />
-                <h3 className="text-sm font-semibold text-white">Page Design Style</h3>
+        <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+          {/* Mobile Inline Preview Toggle */}
+          <div className="lg:hidden">
+            <button
+              type="button"
+              onClick={() => setShowMobilePreview((v) => !v)}
+              aria-expanded={showMobilePreview}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-900/80 hover:bg-slate-900 text-xs font-medium text-slate-200 flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <Eye className="w-4 h-4 text-rose-300 shrink-0" />
+                <span className="truncate">
+                  {PAGE_DESIGNS[config.pageDesign]?.name} · {previewTheme.name}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-rose-300 shrink-0">
+                <span>{showMobilePreview ? 'Hide Preview' : 'Show Preview'}</span>
+                {showMobilePreview ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </span>
+            </button>
+          </div>
+
+          <div className="lg:col-span-7 space-y-5 sm:space-y-6 order-2 lg:order-1">
+            {/* Page Design Layouts */}
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 space-y-3.5 sm:space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Layout className="w-4 h-4 text-rose-300" />
+                  <h3 className="text-sm font-semibold text-white">
+                    Page Design Style (Distinct Page Layouts)
+                  </h3>
+                </div>
+                <span className="text-[11px] text-slate-400">
+                  Each style changes layout, navigation & structure
+                </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
                 {(Object.keys(PAGE_DESIGNS) as PageDesignId[]).map((pid) => {
                   const spec = PAGE_DESIGNS[pid];
                   const selected = config.pageDesign === pid;
+                  const modeBadge =
+                    pid === 'editorial-magazine'
+                      ? 'Flip-Book Pages'
+                      : pid === 'minimal-bento'
+                        ? 'Clickable Bento Grid'
+                        : pid === 'retro-mixtape'
+                          ? 'Playable Track Deck'
+                          : pid === 'scrapbook-polaroid'
+                            ? 'Taped Collage Desk'
+                            : 'Floating 3D Scroll';
                   return (
                     <button
                       key={pid}
                       type="button"
-                      onClick={() => setConfig({ ...config, pageDesign: pid })}
+                      onClick={() => {
+                        setConfig({ ...config, pageDesign: pid });
+                        setPreviewAnimTick((t) => t + 1);
+                      }}
                       className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
                         selected
                           ? 'border-rose-400 bg-slate-800/80 shadow-md'
@@ -1534,7 +1801,7 @@ export function SurpriseEditor({
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <span className="text-sm font-semibold text-white">{spec.name}</span>
                         <span className="text-[11px] text-slate-400">
-                          {spec.isLightPaper ? 'Light Paper' : 'Dark Canvas'}
+                          {modeBadge} · {spec.isLightPaper ? 'Light' : 'Dark'}
                         </span>
                       </div>
                       <p className="text-xs text-rose-200/90 mb-1">{spec.subtitle}</p>
@@ -1543,16 +1810,71 @@ export function SurpriseEditor({
                   );
                 })}
               </div>
+
+              {/* Page Transition & Chapter Animation Selector */}
+              <div className="pt-4 border-t border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-rose-300" />
+                    <h4 className="text-sm font-semibold text-white">
+                      Page Transition & Chapter Animation
+                    </h4>
+                  </div>
+                  <span className="text-[11px] text-rose-300/90">
+                    Active: {resolvedPageAnimLabel}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {(Object.keys(PAGE_ANIMATIONS) as PageAnimationId[]).map((aid) => {
+                    const anim = PAGE_ANIMATIONS[aid];
+                    const selected = (config.pageAnimation || 'auto') === aid;
+                    return (
+                      <button
+                        key={aid}
+                        type="button"
+                        onClick={() => {
+                          setConfig({ ...config, pageAnimation: aid });
+                          setPreviewAnimTick((t) => t + 1);
+                        }}
+                        className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                          selected
+                            ? 'border-rose-400 bg-slate-800/80'
+                            : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-0.5">
+                          <span className="text-xs sm:text-sm font-medium text-white">
+                            {anim.name}
+                          </span>
+                          <span className="text-[11px] text-rose-300/90">
+                            {aid === 'auto'
+                              ? `→ ${PAGE_ANIMATIONS[resolvePageAnimation({ pageAnimation: 'auto', pageDesign: config.pageDesign })].badge}`
+                              : anim.badge}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 leading-relaxed">
+                          {anim.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            {/* 6 Starting Screen 3D Hero Objects + Surprise Reveal + Atmosphere + Gallery Mode */}
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-5">
+            {/* Starting Screen 3D Hero Objects + Surprise Reveal + Atmosphere + Gallery Mode */}
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 space-y-5">
               <div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <Sparkles className="w-4 h-4 text-rose-300" />
-                  <h3 className="text-sm font-semibold text-white">
-                    Starting Screen Object (Welcome Hero — Dil / Cake / Gift / Lantern)
-                  </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-rose-300" />
+                    <h3 className="text-sm font-semibold text-white">
+                      Starting Screen Object (Welcome Hero — Dil / Cake / Gift / Lantern)
+                    </h3>
+                  </div>
+                  <span className="text-[11px] text-rose-300/90">
+                    {config.pages.welcome ? 'Scene 1 · Opening Cover (Active)' : 'Scene 1 · Hidden in Chapters'}
+                  </span>
                 </div>
                 <p className="text-xs text-slate-400 mb-3">
                   Choose what appears on the very first welcome screen instead of a fixed 3D Heart. Smart Match auto-adapts to Brother, Sister, Birthday, Anniversary, Love Letter, and Parents.
@@ -1588,9 +1910,14 @@ export function SurpriseEditor({
               </div>
 
               <div className="pt-4 border-t border-slate-800">
-                <div className="flex items-center gap-2 mb-3">
-                  <Gift className="w-4 h-4 text-rose-300" />
-                  <h3 className="text-sm font-semibold text-white">Surprise Type & Interactive Reveal</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-rose-300" />
+                    <h3 className="text-sm font-semibold text-white">Surprise Type & Interactive Reveal</h3>
+                  </div>
+                  <span className="text-[11px] text-rose-300/90">
+                    {config.pages.envelope ? 'Scene 2 · After Welcome Screen (Active)' : 'Scene 2 · Skipped in Chapters'}
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {(
@@ -1891,16 +2218,32 @@ export function SurpriseEditor({
             </div>
           </div>
 
-          {/* Live Design Studio Preview */}
-          <div className="lg:col-span-5 rounded-2xl border border-slate-800 overflow-hidden shadow-xl sticky top-20">
-            <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-xs text-slate-400">
-              <span>Live Cover & Page Preview</span>
-              <span>
-                {PAGE_DESIGNS[config.pageDesign]?.name} · {previewTheme.name}
-              </span>
+          {/* Live Design & Animation Studio Preview */}
+          <div
+            className={`${
+              showMobilePreview ? 'block' : 'hidden lg:block'
+            } lg:col-span-5 rounded-2xl border border-slate-800 overflow-hidden shadow-xl lg:sticky lg:top-20 order-1 lg:order-2`}
+          >
+            <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-400">
+              <div className="min-w-0 truncate">
+                <span className="text-slate-200 font-medium">
+                  {PAGE_DESIGNS[config.pageDesign]?.name}
+                </span>
+                <span className="mx-1.5" aria-hidden="true">·</span>
+                <span className="text-rose-300">{resolvedPageAnimLabel}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewAnimTick((t) => t + 1)}
+                className="px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-950 hover:bg-slate-800 text-[11px] font-medium text-slate-200 inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                title="Replay transition animation"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Replay Anim</span>
+              </button>
             </div>
             <div
-              className="p-6 space-y-4 transition-all duration-300"
+              className="p-5 sm:p-6 transition-all duration-300 overflow-hidden"
               style={{
                 background:
                   previewSurface.designId === 'minimal-bento'
@@ -1916,238 +2259,281 @@ export function SurpriseEditor({
                 fontFamily: previewFont.bodyFont,
               }}
             >
-              <div
-                className={
-                  previewSurface.designId === 'editorial-magazine'
-                    ? 'border p-4 text-center space-y-2.5'
-                    : previewSurface.designId === 'scrapbook-polaroid'
-                      ? 'border border-dashed p-4 text-center space-y-2.5 -rotate-1 relative'
-                      : previewSurface.designId === 'minimal-bento'
-                        ? 'text-left space-y-2'
-                        : 'text-center space-y-2.5'
-                }
-                style={{
-                  backgroundColor:
-                    previewSurface.designId === 'editorial-magazine' ||
-                    previewSurface.designId === 'scrapbook-polaroid'
-                      ? previewSurface.cardBg
-                      : undefined,
-                  borderColor: previewSurface.cardBorder,
-                  borderRadius:
-                    previewSurface.designId === 'scrapbook-polaroid' ? '12px' : undefined,
-                }}
-              >
-                <p
-                  className="text-[11px] tracking-widest uppercase"
-                  style={{ color: previewSurface.textAccent }}
+              <AnimatePresence mode="wait">
+                <PageTurnTransition
+                  key={`studio-preview-${config.pageDesign}-${resolvedPageAnimation}-${previewAnimTick}`}
+                  animation={resolvedPageAnimation}
                 >
-                  {RECIPIENT_PRESETS[config.recipientRelation]?.label} · For{' '}
-                  {recipientName || 'Someone Special'}
-                </p>
-                <h4
-                  className="font-semibold text-balance leading-tight"
-                  style={{
-                    fontFamily: previewFont.displayFont,
-                    fontSize: `calc(${previewTextSize.heroHeading} * 0.56)`,
-                    color: previewSurface.textPrimary,
-                  }}
-                >
-                  {config.welcomeHeading}
-                </h4>
-                <p
-                  className="opacity-90 text-xs"
-                  style={{
-                    color: previewSurface.textSecondary,
-                  }}
-                >
-                  {config.welcomeSubtitle}
-                </p>
-              </div>
+                  <div className="space-y-3.5">
+                    <div
+                      className={
+                        previewSurface.designId === 'editorial-magazine'
+                          ? 'border p-4 text-center space-y-2'
+                          : previewSurface.designId === 'scrapbook-polaroid'
+                            ? 'border border-dashed p-4 text-center space-y-2 -rotate-1 relative'
+                            : previewSurface.designId === 'minimal-bento'
+                              ? 'text-left space-y-1.5'
+                              : 'text-center space-y-2'
+                      }
+                      style={{
+                        backgroundColor:
+                          previewSurface.designId === 'editorial-magazine' ||
+                          previewSurface.designId === 'scrapbook-polaroid'
+                            ? previewSurface.cardBg
+                            : undefined,
+                        borderColor: previewSurface.cardBorder,
+                        borderRadius:
+                          previewSurface.designId === 'scrapbook-polaroid' ? '12px' : undefined,
+                      }}
+                    >
+                      <p
+                        className="text-[10px] tracking-widest uppercase"
+                        style={{ color: previewSurface.textAccent }}
+                      >
+                        {RECIPIENT_PRESETS[config.recipientRelation]?.label} · For{' '}
+                        {recipientName || 'Someone Special'}
+                      </p>
+                      <h4
+                        className="font-semibold text-balance leading-tight"
+                        style={{
+                          fontFamily: previewFont.displayFont,
+                          fontSize: `calc(${previewTextSize.heroHeading} * 0.54)`,
+                          color: previewSurface.textPrimary,
+                        }}
+                      >
+                        {config.welcomeHeading}
+                      </h4>
+                      <p
+                        className="opacity-90 text-xs"
+                        style={{
+                          color: previewSurface.textSecondary,
+                        }}
+                      >
+                        {config.welcomeSubtitle}
+                      </p>
+                    </div>
 
-              {previewSurface.designId === 'minimal-bento' ? (
-                <div className="grid grid-cols-12 gap-2.5 text-left">
-                  <div
-                    className="col-span-7 rounded-xl p-3 border"
-                    style={{
-                      backgroundColor: previewSurface.cardBg,
-                      borderColor: previewSurface.cardBorder,
-                    }}
-                  >
-                    <p
-                      className="text-[10px] font-mono mb-1"
-                      style={{ color: previewSurface.textAccent }}
-                    >
-                      01 // LETTER
-                    </p>
-                    <p
-                      className="font-semibold text-xs mb-1 truncate"
-                      style={{ fontFamily: previewFont.displayFont }}
-                    >
-                      {config.messageHeading}
-                    </p>
-                    <p
-                      className="text-[11px] line-clamp-2"
-                      style={{ color: previewSurface.textSecondary }}
-                    >
-                      {config.specialMessage}
-                    </p>
-                  </div>
-                  <div
-                    className="col-span-5 rounded-xl p-3 border flex flex-col justify-between"
-                    style={{
-                      backgroundColor: previewSurface.cardBg,
-                      borderColor: previewSurface.cardBorder,
-                    }}
-                  >
-                    <p
-                      className="text-[10px] font-mono"
-                      style={{ color: previewSurface.textAccent }}
-                    >
-                      02 // TIMER
-                    </p>
-                    <p className="text-sm font-semibold tabular-nums">
-                      {!config.pages.counter
-                        ? 'Timer Off'
-                        : config.timerMode === 'countdown'
-                          ? '05d : 11h Left'
-                          : '24d : 06h'}
-                    </p>
-                  </div>
-                </div>
-              ) : previewSurface.designId === 'editorial-magazine' ? (
-                <div className="grid grid-cols-12 gap-2.5 text-left">
-                  <div
-                    className="col-span-5 rounded-xl p-3 border"
-                    style={{
-                      backgroundColor: previewSurface.cardBg,
-                      borderColor: previewSurface.cardBorder,
-                    }}
-                  >
-                    <p
-                      className="text-[10px] tracking-widest uppercase mb-1"
-                      style={{ color: previewSurface.textAccent }}
-                    >
-                      {config.timerMode === 'countdown' ? '01 · Countdown' : '01 · Time'}
-                    </p>
-                    <p className="text-xs font-semibold tabular-nums">
-                      {!config.pages.counter
-                        ? 'Timer Off'
-                        : config.timerMode === 'countdown'
-                          ? `To ${config.startDate}`
-                          : `Since ${config.startDate}`}
-                    </p>
-                  </div>
-                  <div
-                    className="col-span-7 rounded-xl p-3 border"
-                    style={{
-                      backgroundColor: previewSurface.cardBg,
-                      borderColor: previewSurface.cardBorder,
-                    }}
-                  >
-                    <p
-                      className="text-[10px] tracking-widest uppercase mb-1"
-                      style={{ color: previewSurface.textAccent }}
-                    >
-                      02 · Letter
-                    </p>
-                    <p
-                      className="text-[11px] line-clamp-2"
-                      style={{ color: previewSurface.textSecondary }}
-                    >
-                      {config.specialMessage}
-                    </p>
-                  </div>
-                </div>
-              ) : previewSurface.designId === 'retro-mixtape' ? (
-                <div
-                  className="rounded-xl p-3.5 border text-left space-y-2"
-                  style={{
-                    backgroundColor: previewSurface.cardBg,
-                    borderColor: previewSurface.cardBorder,
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="text-[10px] uppercase tracking-widest font-medium"
-                      style={{ color: previewSurface.textAccent }}
-                    >
-                      Side A · Friendship Mixtape
-                    </span>
-                    <span className="flex items-end gap-0.5 h-3" aria-hidden="true">
-                      <span className="w-0.5 h-2 rounded-full" style={{ backgroundColor: previewSurface.textAccent }} />
-                      <span className="w-0.5 h-3 rounded-full" style={{ backgroundColor: previewSurface.textAccent }} />
-                      <span className="w-0.5 h-1.5 rounded-full" style={{ backgroundColor: previewSurface.textAccent }} />
-                      <span className="w-0.5 h-2.5 rounded-full" style={{ backgroundColor: previewSurface.textAccent }} />
-                    </span>
-                  </div>
-                  <p className="text-xs font-semibold truncate" style={{ fontFamily: previewFont.displayFont }}>
-                    Track 01 · {config.messageHeading}
-                  </p>
-                  <p className="text-[11px] line-clamp-2" style={{ color: previewSurface.textSecondary }}>
-                    {config.specialMessage}
-                  </p>
-                </div>
-              ) : (
-                <div
-                  className={`${previewSurface.radiusClass} p-4 border text-left ${
-                    previewSurface.designId === 'scrapbook-polaroid' ? 'rotate-[0.6deg]' : ''
-                  }`}
-                  style={{
-                    backgroundColor: previewSurface.cardBg,
-                    borderColor: previewSurface.cardBorder,
-                    boxShadow: previewSurface.cardShadow,
-                    borderStyle:
-                      previewSurface.designId === 'scrapbook-polaroid' ? 'dashed' : 'solid',
-                    backgroundImage:
-                      previewSurface.designId === 'scrapbook-polaroid'
-                        ? 'repeating-linear-gradient(transparent, transparent 19px, rgba(139, 108, 86, 0.14) 20px)'
-                        : undefined,
-                  }}
-                >
-                  <p
-                    className="font-semibold text-sm mb-1"
-                    style={{
-                      fontFamily: previewFont.displayFont,
-                      color: previewSurface.textPrimary,
-                    }}
-                  >
-                    {config.messageHeading}
-                  </p>
-                  <p
-                    className="text-xs leading-relaxed line-clamp-3"
-                    style={{ color: previewSurface.textSecondary }}
-                  >
-                    {config.specialMessage}
-                  </p>
-                </div>
-              )}
-
-              <div className="text-center pt-1 space-y-1.5">
-                <span
-                  className="inline-block px-5 py-2.5 rounded-xl text-xs font-medium"
-                  style={
-                    previewSurface.isLightPaper
-                      ? {
-                          background: previewSurface.textPrimary,
-                          color: '#FAF6F0',
+                    {previewSurface.designId === 'minimal-bento' ? (
+                      <div className="grid grid-cols-12 gap-2.5 text-left">
+                        <div
+                          className="col-span-7 rounded-xl p-3 border space-y-1.5"
+                          style={{
+                            backgroundColor: previewSurface.cardBg,
+                            borderColor: previewSurface.cardBorder,
+                          }}
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-mono" style={{ color: previewSurface.textAccent }}>
+                            <span>01 // LETTER</span>
+                            <span>[Open]</span>
+                          </div>
+                          <p
+                            className="font-semibold text-xs truncate"
+                            style={{ fontFamily: previewFont.displayFont }}
+                          >
+                            {config.messageHeading}
+                          </p>
+                          <p
+                            className="text-[11px] line-clamp-2"
+                            style={{ color: previewSurface.textSecondary }}
+                          >
+                            {config.specialMessage}
+                          </p>
+                        </div>
+                        <div
+                          className="col-span-5 rounded-xl p-3 border flex flex-col justify-between"
+                          style={{
+                            backgroundColor: previewSurface.cardBg,
+                            borderColor: previewSurface.cardBorder,
+                          }}
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-mono" style={{ color: previewSurface.textAccent }}>
+                            <span>02 // CLOCK</span>
+                            <span>[Open]</span>
+                          </div>
+                          <p className="text-sm font-semibold tabular-nums">
+                            {!config.pages.counter
+                              ? 'Timer Off'
+                              : config.timerMode === 'countdown'
+                                ? '05d : 11h Left'
+                                : '24d : 06h'}
+                          </p>
+                        </div>
+                        <div
+                          className="col-span-12 rounded-xl px-3 py-2 border flex items-center justify-between text-[10px] font-mono"
+                          style={{
+                            backgroundColor: previewSurface.cardBg,
+                            borderColor: previewSurface.cardBorder,
+                            color: previewSurface.textSecondary,
+                          }}
+                        >
+                          <span>Tap any tile on live page to open spotlight view</span>
+                          <span style={{ color: previewSurface.textAccent }}>Bento Grid</span>
+                        </div>
+                      </div>
+                    ) : previewSurface.designId === 'editorial-magazine' ? (
+                      <div
+                        className="rounded-xl p-3.5 border text-left space-y-2.5"
+                        style={{
+                          backgroundColor: previewSurface.cardBg,
+                          borderColor: previewSurface.cardBorder,
+                        }}
+                      >
+                        <div
+                          className="flex items-center justify-between pb-2 border-b text-[10px] uppercase tracking-widest"
+                          style={{ borderColor: previewSurface.dividerColor, color: previewSurface.textAccent }}
+                        >
+                          <span>Chapter 01 · Flip-Book Spread</span>
+                          <span>Page 1 / {enabledStoryOrderKeys.length || 1}</span>
+                        </div>
+                        <p className="font-semibold text-xs" style={{ fontFamily: previewFont.displayFont }}>
+                          {config.messageHeading}
+                        </p>
+                        <p className="text-[11px] line-clamp-2" style={{ color: previewSurface.textSecondary }}>
+                          {config.specialMessage}
+                        </p>
+                        <div
+                          className="flex items-center justify-between pt-2 border-t text-[10px] font-medium"
+                          style={{ borderColor: previewSurface.dividerColor }}
+                        >
+                          <span style={{ color: previewSurface.textSecondary }}>← Prev Page</span>
+                          <span
+                            className="px-2 py-0.5 rounded"
+                            style={{ backgroundColor: previewSurface.textPrimary, color: '#FAF6F0' }}
+                          >
+                            Next Page →
+                          </span>
+                        </div>
+                      </div>
+                    ) : previewSurface.designId === 'retro-mixtape' ? (
+                      <div className="grid grid-cols-12 gap-2.5 text-left">
+                        <div
+                          className="col-span-5 rounded-xl p-2.5 border space-y-1.5"
+                          style={{
+                            backgroundColor: previewSurface.cardBg,
+                            borderColor: previewSurface.cardBorder,
+                          }}
+                        >
+                          <p className="text-[9px] font-mono uppercase" style={{ color: previewSurface.textAccent }}>
+                            Side A Tracklist
+                          </p>
+                          <p className="text-[10px] font-medium truncate" style={{ color: previewSurface.textPrimary }}>
+                            ▶ 01. Story Clock
+                          </p>
+                          <p className="text-[10px] truncate" style={{ color: previewSurface.textSecondary }}>
+                            02. Liner Notes
+                          </p>
+                          <p className="text-[10px] truncate" style={{ color: previewSurface.textSecondary }}>
+                            03. Photos
+                          </p>
+                        </div>
+                        <div
+                          className="col-span-7 rounded-xl p-3 border space-y-1.5"
+                          style={{
+                            backgroundColor: previewSurface.cardBg,
+                            borderColor: previewSurface.cardBorder,
+                          }}
+                        >
+                          <span
+                            className="text-[9px] uppercase tracking-widest font-medium block"
+                            style={{ color: previewSurface.textAccent }}
+                          >
+                            Now Playing · Deck
+                          </span>
+                          <p className="text-xs font-semibold truncate" style={{ fontFamily: previewFont.displayFont }}>
+                            {config.messageHeading}
+                          </p>
+                          <p className="text-[10px] line-clamp-2" style={{ color: previewSurface.textSecondary }}>
+                            {config.specialMessage}
+                          </p>
+                        </div>
+                      </div>
+                    ) : previewSurface.designId === 'scrapbook-polaroid' ? (
+                      <div className="grid grid-cols-12 gap-2.5 text-left">
+                        <div
+                          className="col-span-7 rounded-xl p-3 border border-dashed rotate-[0.8deg]"
+                          style={{
+                            backgroundColor: previewSurface.cardBg,
+                            borderColor: previewSurface.cardBorder,
+                            backgroundImage:
+                              'repeating-linear-gradient(transparent, transparent 17px, rgba(139, 108, 86, 0.14) 18px)',
+                          }}
+                        >
+                          <p className="font-semibold text-xs mb-1" style={{ fontFamily: previewFont.displayFont }}>
+                            {config.messageHeading}
+                          </p>
+                          <p className="text-[11px] line-clamp-2" style={{ color: previewSurface.textSecondary }}>
+                            {config.specialMessage}
+                          </p>
+                        </div>
+                        <div
+                          className="col-span-5 rounded-xl p-3 border border-dashed -rotate-[1.2deg] flex flex-col justify-between"
+                          style={{
+                            backgroundColor: previewSurface.cardBg,
+                            borderColor: previewSurface.cardBorder,
+                          }}
+                        >
+                          <span className="text-[10px] uppercase tracking-wide" style={{ color: previewSurface.textAccent }}>
+                            Pinned Desk
+                          </span>
+                          <span className="text-[11px] font-semibold">Collage Spread</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        className={`${previewSurface.radiusClass} p-4 border text-center`}
+                        style={{
+                          backgroundColor: previewSurface.cardBg,
+                          borderColor: previewSurface.cardBorder,
                           boxShadow: previewSurface.cardShadow,
+                        }}
+                      >
+                        <p
+                          className="font-semibold text-sm mb-1"
+                          style={{
+                            fontFamily: previewFont.displayFont,
+                            color: previewSurface.textPrimary,
+                          }}
+                        >
+                          {config.messageHeading}
+                        </p>
+                        <p
+                          className="text-xs leading-relaxed line-clamp-3"
+                          style={{ color: previewSurface.textSecondary }}
+                        >
+                          {config.specialMessage}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="text-center pt-1 space-y-1">
+                      <span
+                        className="inline-block px-5 py-2 rounded-xl text-xs font-medium"
+                        style={
+                          previewSurface.isLightPaper
+                            ? {
+                                background: previewSurface.textPrimary,
+                                color: '#FAF6F0',
+                                boxShadow: previewSurface.cardShadow,
+                              }
+                            : {
+                                background: previewTheme.buttonBg,
+                                color: previewTheme.buttonText,
+                                boxShadow: previewTheme.buttonGlow,
+                              }
                         }
-                      : {
-                          background: previewTheme.buttonBg,
-                          color: previewTheme.buttonText,
-                          boxShadow: previewTheme.buttonGlow,
-                        }
-                  }
-                >
-                  {revealLabelMap[config.revealStyle || 'envelope']}
-                </span>
-                <p
-                  className="text-[11px] opacity-80"
-                  style={{ color: previewSurface.textAccent }}
-                >
-                  Welcome Hero: {resolvedWelcomeLabel}
-                </p>
-              </div>
+                      >
+                        {revealLabelMap[config.revealStyle || 'envelope']}
+                      </span>
+                      <p
+                        className="text-[11px] opacity-80"
+                        style={{ color: previewSurface.textAccent }}
+                      >
+                        Hero: {resolvedWelcomeLabel} · Anim: {resolvedPageAnimLabel}
+                      </p>
+                    </div>
+                  </div>
+                </PageTurnTransition>
+              </AnimatePresence>
             </div>
           </div>
         </div>
@@ -2334,14 +2720,14 @@ export function SurpriseEditor({
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-4">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
               <div>
                 <h3 className="text-sm font-semibold text-white">
-                  Enable or Disable Individual Chapters
+                  Wishing Page Structure, Location & Section Order
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Visitor flow starts at: <span className="text-rose-300 font-medium">{startingSceneLabel}</span>
+                  Starts at: <span className="text-rose-300 font-medium">{startingSceneLabel}</span> · Every card shows where it renders & which tab edits it.
                 </p>
               </div>
 
@@ -2354,7 +2740,7 @@ export function SurpriseEditor({
                       pages: { ...DEFAULT_SURPRISE_CONFIG.pages },
                     }))
                   }
-                  className="px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Enable All Chapters</span>
@@ -2362,46 +2748,270 @@ export function SurpriseEditor({
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {PAGE_ITEMS.map((item) => {
-                const enabled = config.pages[item.key];
-                return (
-                  <div
-                    key={item.key}
-                    className={`rounded-xl border p-4 flex items-center justify-between gap-4 transition-colors ${
-                      enabled
-                        ? 'border-slate-700/90 bg-slate-950/60'
-                        : 'border-slate-800/70 bg-slate-950/30 opacity-75'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-white">{item.title}</p>
-                      <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                        {item.description}
-                      </p>
-                    </div>
+            {/* Live Wishing Page Flow Strip */}
+            <div className="rounded-xl border border-slate-800/90 bg-slate-950/70 px-3.5 py-2.5 text-xs text-slate-300 leading-relaxed">
+              <span className="text-slate-400 font-medium mr-1.5">Live Visitor Path:</span>
+              {config.secretLock.enabled && (
+                <>
+                  <span className="text-rose-300 font-medium">PIN Lock</span>
+                  <span className="mx-1.5 text-slate-500" aria-hidden="true">→</span>
+                </>
+              )}
+              {config.pages.welcome && (
+                <>
+                  <span className="text-white font-medium">Welcome Cover</span>
+                  <span className="mx-1.5 text-slate-500" aria-hidden="true">→</span>
+                </>
+              )}
+              {config.pages.envelope && (
+                <>
+                  <span className="text-white font-medium">3D Reveal</span>
+                  <span className="mx-1.5 text-slate-500" aria-hidden="true">→</span>
+                </>
+              )}
+              <span className="text-slate-200">
+                {enabledStoryOrderKeys.length > 0
+                  ? enabledStoryOrderKeys
+                      .map((k, idx) => `${idx + 1}. ${STORY_SECTION_SPECS[k].shortTitle}`)
+                      .join(' · ')
+                  : 'Cover Only'}
+              </span>
+            </div>
 
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={enabled}
-                      aria-label={`Toggle ${item.title}`}
-                      onClick={() => togglePageVisibility(item.key)}
-                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+            {/* Group 1: Fixed Opening Screens */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  1. Opening Screens (Shown Before Story Page)
+                </h4>
+                <span className="text-[11px] text-slate-400">Fixed intro sequence</span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {OPENING_CHAPTER_SPECS.map((item) => {
+                  const enabled = config.pages[item.key];
+                  return (
+                    <div
+                      key={item.key}
+                      className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors ${
                         enabled
-                          ? 'bg-rose-600 border-rose-400'
-                          : 'bg-slate-800 border-slate-700'
+                          ? 'border-slate-700/90 bg-slate-950/60'
+                          : 'border-slate-800/70 bg-slate-950/30 opacity-75'
                       }`}
                     >
-                      <span
-                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
-                          enabled ? 'translate-x-6' : 'translate-x-1'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                );
-              })}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-rose-300/90 font-medium">
+                            <span>{item.stepLabel}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-slate-400 font-normal">{item.whereLabel}</span>
+                          </div>
+                          <p className="text-sm font-medium text-white">{item.title}</p>
+                          <p className="text-xs text-slate-400 leading-relaxed">
+                            {item.description}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={`Toggle ${item.title}`}
+                          onClick={() => togglePageVisibility(item.key)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                            enabled
+                              ? 'bg-rose-600 border-rose-400'
+                              : 'bg-slate-800 border-slate-700'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                              enabled ? 'translate-x-6' : 'translate-x-1'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800/80 text-[11px]">
+                        <span className="text-slate-400">
+                          Edited in: <span className="text-slate-200">{item.editTabLabel}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab(item.editTab)}
+                          className="text-rose-300 hover:text-rose-200 font-medium inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>Edit Content</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Group 2: Sortable Story Page Sections */}
+            <div className="pt-4 border-t border-slate-800 space-y-3.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                    2. Story Page Feature Sections (Sort & Reorder)
+                  </h4>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Use ↑ / ↓ arrows or quick sort to change the section order on your live wishing page.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-slate-400 inline-flex items-center gap-1 mr-1">
+                    <ArrowUpDown className="w-3 h-3" />
+                    <span>Quick Sort:</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => sortStorySections('default')}
+                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-950/70 hover:bg-slate-800 text-xs text-slate-200 cursor-pointer"
+                  >
+                    Default
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sortStorySections('memories-first')}
+                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-950/70 hover:bg-slate-800 text-xs text-slate-200 cursor-pointer"
+                  >
+                    Photos First
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sortStorySections('active-first')}
+                    className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-950/70 hover:bg-slate-800 text-xs text-slate-200 cursor-pointer"
+                  >
+                    Active Top
+                  </button>
+                </div>
+              </div>
+
+              {/* Section Category Filter */}
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: 'all', label: 'All Sections (8)' },
+                    { id: 'notes', label: 'Timer, Notes & Finale' },
+                    { id: 'interactive', label: 'Interactive Keepsakes' },
+                    { id: 'media', label: 'Photos, Voice & Timeline' },
+                  ] as const
+                ).map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSectionFilter(cat.id)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      sectionFilter === cat.id
+                        ? 'bg-slate-800 text-white'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {filteredStoryKeys.map((key) => {
+                  const meta = STORY_SECTION_SPECS[key];
+                  const enabled = config.pages[key];
+                  const orderIdx = orderedStoryKeys.indexOf(key);
+                  const livePos = storyPositionMap[key];
+
+                  return (
+                    <div
+                      key={key}
+                      className={`rounded-xl border p-4 flex flex-col justify-between gap-3 transition-colors ${
+                        enabled
+                          ? 'border-slate-700/90 bg-slate-950/60'
+                          : 'border-slate-800/70 bg-slate-950/30 opacity-75'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium">
+                            <span className={enabled ? 'text-rose-300 tabular-nums' : 'text-slate-400'}>
+                              {livePos ? `Story #${livePos}` : 'Hidden'}
+                            </span>
+                            <span className="text-slate-500" aria-hidden="true">·</span>
+                            <span className="text-slate-300">{meta.sectionGroup}</span>
+                            <span className="text-slate-500" aria-hidden="true">·</span>
+                            <span className="text-slate-400 font-normal">{meta.whereLabel}</span>
+                          </div>
+                          <p className="text-sm font-medium text-white">{meta.title}</p>
+                          <p className="text-xs text-slate-400 leading-relaxed">
+                            {meta.description}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={`Toggle ${meta.title}`}
+                          onClick={() => togglePageVisibility(key)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                            enabled
+                              ? 'bg-rose-600 border-rose-400'
+                              : 'bg-slate-800 border-slate-700'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                              enabled ? 'translate-x-6' : 'translate-x-1'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-800/80 text-[11px]">
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-400">
+                            Edited in: <span className="text-slate-200">{meta.editTabLabel}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab(meta.editTab)}
+                            className="text-rose-300 hover:text-rose-200 font-medium inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>Edit</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => moveStorySection(key, -1)}
+                            disabled={orderIdx <= 0}
+                            className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white disabled:opacity-30 inline-flex items-center justify-center gap-1 cursor-pointer"
+                            aria-label={`Move ${meta.title} earlier`}
+                            title="Move section earlier"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveStorySection(key, 1)}
+                            disabled={orderIdx === orderedStoryKeys.length - 1}
+                            className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white disabled:opacity-30 inline-flex items-center justify-center gap-1 cursor-pointer"
+                            aria-label={`Move ${meta.title} later`}
+                            title="Move section later"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -2410,21 +3020,24 @@ export function SurpriseEditor({
       {/* TAB 4: PHOTO MEMORIES */}
       {activeTab === 'photos' && (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3.5 sm:gap-4">
               <div>
                 <h3 className="text-sm font-semibold text-white">Photo Memories Gallery</h3>
+                <p className="text-[11px] text-rose-300/90 mt-0.5">
+                  {getSectionWhereText('photos')}
+                </p>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Upload photos, paste an image URL, customize captions, and pick stack vs carousel mode.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800">
+              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                <div className="grid grid-cols-2 sm:flex items-center gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setConfig({ ...config, galleryStyle: 'polaroid-stack' })}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
+                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
                       config.galleryStyle === 'polaroid-stack'
                         ? 'bg-slate-800 text-white'
                         : 'text-slate-400 hover:text-slate-200'
@@ -2435,7 +3048,7 @@ export function SurpriseEditor({
                   <button
                     type="button"
                     onClick={() => setConfig({ ...config, galleryStyle: 'carousel' })}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
+                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
                       config.galleryStyle === 'carousel'
                         ? 'bg-slate-800 text-white'
                         : 'text-slate-400 hover:text-slate-200'
@@ -2449,12 +3062,12 @@ export function SurpriseEditor({
                   <button
                     type="button"
                     onClick={() => setPhotos(DEFAULT_DEMO_PHOTOS)}
-                    className="px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer"
+                    className="flex-1 sm:flex-initial min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer"
                   >
                     Load Starter Photos
                   </button>
                 )}
-                <label className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium inline-flex items-center gap-2 cursor-pointer">
+                <label className="flex-1 sm:flex-initial min-h-[42px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer">
                   <Upload className="w-4 h-4" aria-hidden="true" />
                   <span>{uploadingPhoto ? 'Uploading...' : 'Upload Photos'}</span>
                   <input
@@ -2469,8 +3082,8 @@ export function SurpriseEditor({
               </div>
             </div>
 
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 pt-3 border-t border-slate-800/80">
-              <div className="relative flex-1 min-w-[200px]">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-3 border-t border-slate-800/80">
+              <div className="relative flex-1">
                 <Link2 className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="url"
@@ -2483,13 +3096,13 @@ export function SurpriseEditor({
                     }
                   }}
                   placeholder="Or paste direct image URL (https://...)"
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
+                  className="w-full min-h-[42px] pl-9 pr-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleAddPhotoUrl}
-                className="px-4 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-medium text-white shrink-0 cursor-pointer"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-medium text-white shrink-0 cursor-pointer"
               >
                 Add Image URL
               </button>
@@ -2497,20 +3110,20 @@ export function SurpriseEditor({
           </div>
 
           {photos.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-800 p-12 text-center text-slate-400 text-sm">
+            <div className="rounded-2xl border border-dashed border-slate-800 p-10 sm:p-12 text-center text-slate-400 text-sm">
               No photos added yet. Upload photos above or load starter photos to preview the gallery.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
               {photos.map((photo, idx) => (
                 <div
                   key={photo.id}
-                  className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 flex gap-4 items-start"
+                  className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3.5 sm:p-4 flex gap-3.5 sm:gap-4 items-start"
                 >
                   <img
                     src={photo.url}
                     alt={photo.caption || `Memory ${idx + 1}`}
-                    className="w-24 h-20 rounded-xl object-cover shrink-0 border border-slate-800"
+                    className="w-20 h-20 sm:w-24 sm:h-20 rounded-xl object-cover shrink-0 border border-slate-800"
                   />
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex items-center justify-between gap-2">
@@ -2522,7 +3135,7 @@ export function SurpriseEditor({
                           type="button"
                           onClick={() => movePhoto(idx, -1)}
                           disabled={idx === 0}
-                          className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
+                          className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white disabled:opacity-30 flex items-center justify-center cursor-pointer"
                           aria-label="Move photo up"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
@@ -2531,7 +3144,7 @@ export function SurpriseEditor({
                           type="button"
                           onClick={() => movePhoto(idx, 1)}
                           disabled={idx === photos.length - 1}
-                          className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
+                          className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white disabled:opacity-30 flex items-center justify-center cursor-pointer"
                           aria-label="Move photo down"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -2545,7 +3158,7 @@ export function SurpriseEditor({
                                 .map((p, i) => ({ ...p, displayOrder: i }))
                             )
                           }
-                          className="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-400 hover:text-red-300 cursor-pointer"
+                          className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg hover:bg-red-500/20 text-slate-400 hover:text-red-300 flex items-center justify-center cursor-pointer"
                           aria-label="Remove photo"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -2575,45 +3188,48 @@ export function SurpriseEditor({
       {/* TAB 5: VOICE NOTE CASSETTE & SOUND SYSTEM */}
       {activeTab === 'sounds' && (
         <div className="space-y-5">
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 space-y-4">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
                   <Mic className="w-5 h-5 text-rose-300" />
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-white">
                     Voice Note (Cassette Player Card)
                   </h3>
+                  <p className="text-[11px] text-rose-300/90 mt-0.5">
+                    {getSectionWhereText('voiceNote')}
+                  </p>
                   <p className="text-xs text-slate-400">
                     Record directly with your microphone or upload a voice message. Background music fades down automatically while it plays.
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 {!isRecordingVoice ? (
                   <button
                     type="button"
                     onClick={startVoiceRecording}
                     disabled={uploadingSoundKey === 'voiceNote'}
-                    className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-medium text-white inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="flex-1 sm:flex-initial min-h-[42px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-medium text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
                     <Mic className="w-3.5 h-3.5" />
-                    <span>{uploadingSoundKey === 'voiceNote' ? 'Saving...' : 'Record Voice Note'}</span>
+                    <span>{uploadingSoundKey === 'voiceNote' ? 'Saving...' : 'Record Voice'}</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={stopVoiceRecording}
-                    className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-medium text-white inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                    className="flex-1 sm:flex-initial min-h-[42px] px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-medium text-white inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
                   >
                     <Square className="w-3.5 h-3.5 fill-current" />
                     <span className="tabular-nums">Stop & Save ({recMin}:{recSec})</span>
                   </button>
                 )}
 
-                <label className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer">
+                <label className="flex-1 sm:flex-initial min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white inline-flex items-center justify-center gap-1.5 cursor-pointer">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload Audio</span>
                   <input
@@ -2633,7 +3249,7 @@ export function SurpriseEditor({
                         sounds: { ...config.sounds, voiceNote: undefined },
                       })
                     }
-                    className="p-2 rounded-xl border border-slate-800 text-slate-400 hover:text-red-300 cursor-pointer"
+                    className="min-h-[42px] min-w-[42px] p-2 rounded-xl border border-slate-800 text-slate-400 hover:text-red-300 flex items-center justify-center cursor-pointer"
                     title="Remove voice note"
                     aria-label="Remove voice note"
                   >
@@ -2658,7 +3274,7 @@ export function SurpriseEditor({
                     })
                   }
                   placeholder="e.g. A voice message from my heart"
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400"
                 />
               </div>
 
@@ -2667,17 +3283,17 @@ export function SurpriseEditor({
                   <audio controls src={safeVoiceUrl} className="w-full h-10" />
                 ) : (
                   <p className="text-xs text-slate-400">
-                    No voice note recorded yet. Click “Record Voice Note” or upload an MP3/M4A/WAV file.
+                    No voice note recorded yet. Tap “Record Voice” or upload an MP3/M4A/WAV file.
                   </p>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center shrink-0">
                   <Music className="w-5 h-5 text-rose-300" />
                 </div>
                 <div>
@@ -2690,16 +3306,16 @@ export function SurpriseEditor({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={handleToggleBgPreview}
-                  className="px-3 py-2 rounded-xl border border-slate-700 hover:bg-slate-800 text-xs font-medium text-slate-100 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-700 hover:bg-slate-800 text-xs font-medium text-slate-100 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {isBgPreviewPlaying ? (
                     <>
                       <Pause className="w-3.5 h-3.5 text-rose-300" />
-                      <span>Stop Music</span>
+                      <span>Stop</span>
                     </>
                   ) : (
                     <>
@@ -2710,7 +3326,7 @@ export function SurpriseEditor({
                 </button>
 
                 <div className="flex items-center gap-2 text-xs text-slate-300">
-                  <span>Volume</span>
+                  <span>Vol</span>
                   <input
                     type="range"
                     min={0}
@@ -2728,13 +3344,13 @@ export function SurpriseEditor({
                         },
                       });
                     }}
-                    className="w-24 accent-rose-400"
+                    className="w-20 sm:w-24 accent-rose-400"
                   />
                 </div>
 
-                <label className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer">
+                <label className="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer">
                   <Upload className="w-3.5 h-3.5" />
-                  <span>{uploadingSoundKey === 'backgroundMusic' ? 'Uploading...' : 'Upload Audio'}</span>
+                  <span>{uploadingSoundKey === 'backgroundMusic' ? 'Uploading...' : 'Upload'}</span>
                   <input
                     type="file"
                     accept="audio/*"
@@ -2752,7 +3368,7 @@ export function SurpriseEditor({
                         sounds: { ...config.sounds, backgroundMusic: undefined },
                       })
                     }
-                    className="p-2 rounded-xl border border-slate-800 text-slate-400 hover:text-white cursor-pointer"
+                    className="min-h-[40px] min-w-[40px] p-2 rounded-xl border border-slate-800 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
                     title="Reset to built-in ambient pad"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -2762,7 +3378,7 @@ export function SurpriseEditor({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
             {SOUND_SLOTS.map((slot) => {
               const hasCustom = Boolean(config.sounds[slot.key]);
               return (
@@ -2784,13 +3400,13 @@ export function SurpriseEditor({
                       <button
                         type="button"
                         onClick={() => soundEngine.playSlot(slot.key, config.sounds)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+                        className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs text-slate-200 inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Play className="w-3 h-3" />
                         <span>Test</span>
                       </button>
 
-                      <label className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-white inline-flex items-center gap-1 cursor-pointer">
+                      <label className="min-h-[38px] px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-white inline-flex items-center gap-1 cursor-pointer">
                         <Upload className="w-3 h-3" />
                         <span>{uploadingSoundKey === slot.key ? '...' : 'Upload'}</span>
                         <input
@@ -2810,7 +3426,7 @@ export function SurpriseEditor({
                               sounds: { ...config.sounds, [slot.key]: undefined },
                             })
                           }
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                          className="min-h-[38px] min-w-[38px] p-1.5 rounded-lg text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
                           title="Reset to default chime"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
@@ -2824,6 +3440,28 @@ export function SurpriseEditor({
           </div>
         </div>
       )}
+
+      {/* Mobile Sticky Thumb-Zone Save Bar (<= 58px height) */}
+      <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/90 bg-slate-950/95 px-4 py-2 flex items-center gap-2.5 shadow-2xl">
+        <button
+          type="button"
+          onClick={() => onPreview(buildDraftSurprise())}
+          className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Eye className="w-4 h-4" aria-hidden="true" />
+          <span>Preview</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="flex-1 min-h-[42px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+        >
+          <Save className="w-4 h-4" aria-hidden="true" />
+          <span>{saving ? 'Saving...' : initialSurprise ? 'Save Changes' : 'Create Surprise'}</span>
+        </button>
+      </div>
     </div>
   );
 }

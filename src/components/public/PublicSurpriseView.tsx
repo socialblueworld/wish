@@ -1,16 +1,41 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
-import { Cake, Crown, Disc3, Flame, Gift, Heart, Mail, Sparkles, Star, Sun, X } from 'lucide-react';
+import {
+  BookOpen,
+  Cake,
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  Disc3,
+  Flame,
+  Gift,
+  Grid,
+  Heart,
+  Mail,
+  Maximize2,
+  ScrollText,
+  Sparkles,
+  Star,
+  Sun,
+  X,
+} from 'lucide-react';
 import {
   DEFAULT_SURPRISE_CONFIG,
   FONTS,
   OCCASION_TEMPLATES,
   TEXT_SIZES,
+  resolvePageAnimation,
+  resolveSectionOrder,
   resolveSurfaceTokens,
   resolveThemePalette,
   resolveWelcomeVisual,
 } from '../../constants/themes';
-import type { Surprise, SurpriseConfig, SurprisePageToggles } from '../../types/surprise';
+import type {
+  StorySectionKey,
+  Surprise,
+  SurpriseConfig,
+  SurprisePageToggles,
+} from '../../types/surprise';
 import { soundEngine } from '../../utils/soundEngine';
 import { BirthdayCakeScene, type CakeStage } from '../three/BirthdayCakeScene';
 import { EnvelopeTeddyScene, type EnvelopeStage } from '../three/EnvelopeTeddyScene';
@@ -29,7 +54,7 @@ import { ElapsedStoryCounter } from './ElapsedStoryCounter';
 import { HeartConfettiCanvas } from './HeartConfettiCanvas';
 import { MilestoneTimeline } from './MilestoneTimeline';
 import { OpenWhenCapsules } from './OpenWhenCapsules';
-import { PageTurnTransition } from './PageTurnTransition';
+import { PageTurnTransition, SectionMotionStage } from './PageTurnTransition';
 import { ParallaxCard } from './ParallaxCard';
 import { PhotoMemoriesCarousel } from './PhotoMemoriesCarousel';
 import { PolaroidStackGallery } from './PolaroidStackGallery';
@@ -65,6 +90,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
   const revealStyle = config.revealStyle || 'envelope';
   const relation = config.recipientRelation || 'special';
   const welcomeVisual = resolveWelcomeVisual(config);
+  const resolvedPageAnimation = resolvePageAnimation(config);
   const occasionLabel = OCCASION_TEMPLATES[config.occasion]?.name || 'Keepsake';
   const isStoryLightPaper = phaseAwareIsLight();
 
@@ -127,6 +153,12 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
   const [hasInteracted, setHasInteracted] = useState(false);
   const [showFinalModal, setShowFinalModal] = useState(false);
   const [confettiActive, setConfettiActive] = useState(false);
+  const [editorialSpreadIndex, setEditorialSpreadIndex] = useState(0);
+  const [editorialFullView, setEditorialFullView] = useState(false);
+  const [bentoFocusKey, setBentoFocusKey] = useState<StorySectionKey | null>(null);
+  const [bentoFullView, setBentoFullView] = useState(false);
+  const [mixtapeTrackIndex, setMixtapeTrackIndex] = useState(0);
+  const [mixtapeFullView, setMixtapeFullView] = useState(false);
 
   const { scrollYProgress } = useScroll();
   const smoothScrollProgress = useSpring(scrollYProgress, {
@@ -587,7 +619,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
       {/* REALISTIC PAGE-TURN SCENE CHOREOGRAPHY */}
       <AnimatePresence mode="wait">
         {phase === 'lock' && config.secretLock?.enabled && (
-          <PageTurnTransition key="scene-lock">
+          <PageTurnTransition key="scene-lock" animation={resolvedPageAnimation}>
             <SecretUnlockScreen
               recipientName={recipientName}
               lockConfig={config.secretLock}
@@ -602,7 +634,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
 
         {/* SCENE 1: DISTINCT WELCOME COVER PER PAGE DESIGN */}
         {phase === 'welcome' && pages.welcome && (
-          <PageTurnTransition key="scene-welcome">
+          <PageTurnTransition key="scene-welcome" animation={resolvedPageAnimation}>
             {isEditorialDesign ? (
               /* EDITORIAL MONOGRAPH COVER — ARCHIVAL MAGAZINE EDITION */
               <motion.main
@@ -1077,9 +1109,9 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
           </PageTurnTransition>
         )}
 
-        {/* SCENE 2: INTERACTIVE SURPRISE REVEAL (6 DISTINCT EXPERIENCES) */}
+        {/* SCENE 2: INTERACTIVE SURPRISE REVEAL (7 DISTINCT EXPERIENCES) */}
         {phase === 'envelope' && pages.envelope && (
-          <PageTurnTransition key="scene-envelope">
+          <PageTurnTransition key="scene-envelope" animation={resolvedPageAnimation}>
             {revealStyle === 'balloon-pop' ? (
               <BalloonPopScene
                 recipientName={recipientName}
@@ -1246,420 +1278,243 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
           </PageTurnTransition>
         )}
 
-        {/* SCENES 3+: STORY REVEAL JOURNEY (4 DISTINCT PAGE DESIGNS) */}
+        {/* SCENES 3+: STORY REVEAL JOURNEY (5 GENUINELY DIFFERENT PAGE DESIGNS & ANIMATIONS) */}
         {phase === 'story' && (
-          <PageTurnTransition key="scene-story">
+          <PageTurnTransition key="scene-story" animation={resolvedPageAnimation}>
             <main className="relative min-h-screen w-full pb-24">
               {!surface.isLightPaper && !isBentoDesign && (
                 <RomanticBackdropCanvas theme={theme} />
               )}
 
               <div className="relative z-10 pt-8 sm:pt-14">
-                {/* Editorial & Scrapbook Mastheads */}
-                {(isEditorialDesign || isScrapbookDesign) && (
-                  <header className="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 text-center">
-                    <div
-                      className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs tracking-widest uppercase mb-3"
-                      style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
-                    >
-                      <span>{recipientName ? `Dedicated to ${recipientName}` : 'Special Keepsake'}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{occasionLabel}</span>
-                      {pages.counter && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{config.startDate}</span>
-                        </>
-                      )}
-                    </div>
-                    <h1
-                      className="font-semibold tracking-tight text-balance mb-5"
-                      style={{
-                        fontFamily: font.displayFont,
-                        fontSize: textSize.heroHeading,
-                        color: surface.textPrimary,
-                      }}
-                    >
-                      {surprise.title || config.welcomeHeading}
-                    </h1>
-                    <div
-                      className="h-px max-w-md mx-auto"
-                      style={{ backgroundColor: surface.dividerColor }}
-                    />
-                  </header>
-                )}
+                {(() => {
+                  const orderedStorySections = resolveSectionOrder(config.sectionOrder);
+                  const isSectionEnabled = (key: StorySectionKey): boolean => {
+                    switch (key) {
+                      case 'counter':
+                        return pages.counter;
+                      case 'message':
+                        return pages.message;
+                      case 'scratchCard':
+                        return hasScratchCard;
+                      case 'voiceNote':
+                        return hasVoiceCard;
+                      case 'capsules':
+                        return pages.capsules;
+                      case 'timeline':
+                        return pages.timeline;
+                      case 'photos':
+                        return pages.photos;
+                      case 'finalSurprise':
+                        return pages.finalSurprise;
+                      default:
+                        return false;
+                    }
+                  };
 
-                {isBentoDesign ? (
-                  /* 1. ARCHITECTURAL BENTO DESIGN LAYOUT */
-                  <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 space-y-6">
-                    <div
-                      className="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b"
-                      style={{ borderColor: surface.dividerColor }}
-                    >
-                      <h1
-                        className="text-2xl sm:text-3xl font-semibold tracking-tight"
-                        style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
-                      >
-                        {surprise.title ||
-                          (recipientName ? `For ${recipientName}` : config.welcomeHeading)}
-                      </h1>
-                      <span
-                        className="text-xs sm:text-sm font-mono"
-                        style={{ color: surface.textAccent }}
-                      >
-                        {recipientName ? `${recipientName} · ` : ''}
-                        {occasionLabel}
-                      </span>
-                    </div>
-
-                    {pages.counter && (
-                      <div
-                        className="rounded-2xl border p-6 sm:p-8"
-                        style={{
-                          backgroundColor: surface.cardBg,
-                          borderColor: surface.cardBorder,
-                          boxShadow: surface.cardShadow,
-                        }}
-                      >
-                        <ElapsedStoryCounter
-                          startDate={config.startDate}
-                          startTime={config.startTime}
-                          timerMode={config.timerMode || 'elapsed'}
-                          heading={config.timerHeading}
-                          subtitle={config.timerSubtitle}
-                          surface={surface}
-                          font={font}
-                          textSize={textSize}
-                          compact
-                        />
-                      </div>
-                    )}
-
-                    {(pages.message || hasScratchCard || hasVoiceCard) && (
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-                        {pages.message && (
-                          <div
-                            className={
-                              hasScratchCard || hasVoiceCard
-                                ? 'lg:col-span-7'
-                                : 'lg:col-span-12'
-                            }
-                          >
-                            {renderPersonalMessageCard(true)}
-                          </div>
-                        )}
-
-                        {(hasScratchCard || hasVoiceCard) && (
-                          <div
-                            className={`${
-                              pages.message ? 'lg:col-span-5' : 'lg:col-span-12'
-                            } flex flex-col gap-6`}
-                          >
-                            {hasScratchCard && (
-                              <ScratchRevealCard
-                                scratchNote={config.scratchNote}
-                                sounds={config.sounds}
-                                surface={surface}
-                                font={font}
-                                textSize={textSize}
-                                compact
-                              />
-                            )}
-                            {hasVoiceCard && (
-                              <VoiceCassettePlayer
-                                voiceUrl={config.sounds.voiceNote}
-                                label={config.sounds.voiceNoteLabel}
-                                recipientName={recipientName}
-                                theme={theme}
-                                surface={surface}
-                                font={font}
-                                textSize={textSize}
-                                compact
-                              />
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ) : isEditorialDesign ? (
-                  /* 2. EDITORIAL MONOGRAPH — ASYMMETRIC 2-COLUMN MAGAZINE SPREAD */
-                  <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
-                    {(pages.counter || pages.message || hasScratchCard || hasVoiceCard) && (
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                        {(pages.counter || hasScratchCard) && (
-                          <div
-                            className={`${
-                              pages.message || hasVoiceCard ? 'lg:col-span-5' : 'lg:col-span-12'
-                            } space-y-6`}
-                          >
-                            {pages.counter && (
-                              <div
-                                className="rounded-2xl border p-6 sm:p-7"
-                                style={{
-                                  backgroundColor: surface.cardBg,
-                                  borderColor: surface.cardBorder,
-                                  boxShadow: surface.cardShadow,
-                                }}
-                              >
-                                <p
-                                  className="text-xs tracking-widest uppercase mb-4 pb-3 border-b"
-                                  style={{
-                                    color: surface.textAccent,
-                                    borderColor: surface.dividerColor,
-                                  }}
-                                >
-                                  {config.timerMode === 'countdown'
-                                    ? '01 · Birthday Countdown'
-                                    : '01 · Elapsed Time'}
-                                </p>
-                                <ElapsedStoryCounter
-                                  startDate={config.startDate}
-                                  startTime={config.startTime}
-                                  timerMode={config.timerMode || 'elapsed'}
-                                  heading={config.timerHeading}
-                                  subtitle={config.timerSubtitle}
-                                  surface={surface}
-                                  font={font}
-                                  textSize={textSize}
-                                  compact
-                                />
-                              </div>
-                            )}
-
-                            {hasScratchCard && (
-                              <ScratchRevealCard
-                                scratchNote={config.scratchNote}
-                                sounds={config.sounds}
-                                surface={surface}
-                                font={font}
-                                textSize={textSize}
-                                compact
-                              />
-                            )}
-                          </div>
-                        )}
-
-                        {(pages.message || hasVoiceCard) && (
-                          <div
-                            className={`${
-                              pages.counter || hasScratchCard
-                                ? 'lg:col-span-7'
-                                : 'lg:col-span-12'
-                            } space-y-6`}
-                          >
-                            {pages.message && renderPersonalMessageCard(false)}
-
-                            {hasVoiceCard && (
-                              <VoiceCassettePlayer
-                                voiceUrl={config.sounds.voiceNote}
-                                label={config.sounds.voiceNoteLabel}
-                                recipientName={recipientName}
-                                theme={theme}
-                                surface={surface}
-                                font={font}
-                                textSize={textSize}
-                                compact
-                              />
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ) : isScrapbookDesign ? (
-                  /* 3. SCRAPBOOK JOURNAL — TILTED PINBOARD WITH RULED LETTER & SIDE-BY-SIDE CARDS */
-                  <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
-                    {pages.counter && (
-                      <div className="rotate-[0.6deg]">
-                        <ElapsedStoryCounter
-                          startDate={config.startDate}
-                          startTime={config.startTime}
-                          timerMode={config.timerMode || 'elapsed'}
-                          heading={config.timerHeading}
-                          subtitle={config.timerSubtitle}
-                          surface={surface}
-                          font={font}
-                          textSize={textSize}
-                        />
-                      </div>
-                    )}
-
-                    {pages.message && (
-                      <motion.section
-                        initial={{ opacity: 0, y: 24 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true, amount: 0.2 }}
-                        transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-                        className="w-full max-w-3xl mx-auto -rotate-[0.6deg]"
-                        aria-label="Personal message"
-                      >
-                        {renderPersonalMessageCard(false)}
-                      </motion.section>
-                    )}
-
-                    {(hasScratchCard || hasVoiceCard) && (
-                      <div
-                        className={`grid grid-cols-1 ${
-                          hasScratchCard && hasVoiceCard ? 'md:grid-cols-2' : ''
-                        } gap-6 items-stretch`}
-                      >
-                        {hasScratchCard && (
-                          <div className="-rotate-[0.8deg]">
-                            <ScratchRevealCard
-                              scratchNote={config.scratchNote}
-                              sounds={config.sounds}
-                              surface={surface}
-                              font={font}
-                              textSize={textSize}
-                              compact
-                            />
-                          </div>
-                        )}
-                        {hasVoiceCard && (
-                          <div className="rotate-[0.8deg]">
-                            <VoiceCassettePlayer
-                              voiceUrl={config.sounds.voiceNote}
-                              label={config.sounds.voiceNoteLabel}
-                              recipientName={recipientName}
-                              theme={theme}
-                              surface={surface}
-                              font={font}
-                              textSize={textSize}
-                              compact
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ) : isMixtapeDesign ? (
-                  /* 4. RETRO MIXTAPE LOUNGE — SIDE A & SIDE B TRACKLIST DECK */
-                  <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
-                    <header
-                      className="rounded-2xl border p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4"
-                      style={{
-                        backgroundColor: surface.cardBg,
-                        borderColor: surface.cardBorder,
-                        boxShadow: surface.cardShadow,
-                      }}
-                    >
-                      <div>
-                        <p
-                          className="text-xs uppercase tracking-widest mb-1.5 inline-flex items-center gap-1.5"
-                          style={{ color: surface.textAccent }}
+                  const activeSections = orderedStorySections.filter(isSectionEnabled);
+                  if (activeSections.length === 0) {
+                    return (
+                      <div className="min-h-[70vh] flex items-center justify-center px-6">
+                        <ParallaxCard
+                          tiltMax={2.8}
+                          shiftMax={4}
+                          glareOpacity={0.06}
+                          className={`relative max-w-md w-full ${surface.radiusClass} p-8 border text-center overflow-hidden`}
+                          style={{
+                            backgroundColor: surface.cardBg,
+                            borderColor: surface.cardBorder,
+                            boxShadow: surface.cardShadow,
+                          }}
                         >
-                          {(relation === 'friend' || relation === 'brother' || config.occasion === 'friendship') && (
-                            <Crown className="w-3.5 h-3.5" aria-hidden="true" />
-                          )}
-                          <span>
-                            {recipientName ? `Mixtape For ${recipientName}` : 'Friendship Mixtape'} ·{' '}
-                            {relation === 'friend' || relation === 'brother' || config.occasion === 'friendship'
-                              ? 'Bhaichara On Top'
-                              : occasionLabel}
-                          </span>
-                        </p>
-                        <h1
-                          className="text-2xl sm:text-4xl font-semibold tracking-tight"
-                          style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
-                        >
-                          {surprise.title || config.welcomeHeading}
-                        </h1>
+                          {renderRelationIcon('w-8 h-8 mx-auto mb-4')}
+                          <h2
+                            className="text-2xl font-semibold mb-2"
+                            style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
+                          >
+                            {config.welcomeHeading}
+                          </h2>
+                          <p
+                            className="text-sm opacity-90"
+                            style={{ fontFamily: font.bodyFont, color: surface.textSecondary }}
+                          >
+                            {recipientName
+                              ? `A quiet keepsake made for ${recipientName}.`
+                              : config.welcomeSubtitle}
+                          </p>
+                        </ParallaxCard>
                       </div>
+                    );
+                  }
 
-                      <div className="flex items-end gap-1.5 h-6" aria-hidden="true">
-                        {[0.5, 0.95, 0.6, 1.0, 0.72, 0.45].map((hScale, barIdx) => (
-                          <motion.span
-                            key={barIdx}
-                            animate={{ scaleY: [0.3, hScale, 0.35] }}
-                            transition={{
-                              repeat: Infinity,
-                              duration: 0.85 + barIdx * 0.12,
-                              ease: 'easeInOut',
-                            }}
-                            className="w-1.5 h-6 rounded-full origin-bottom"
-                            style={{ backgroundColor: surface.textAccent }}
+                  const sectionMetaMap: Record<
+                    StorySectionKey,
+                    { short: string; track: string; editorialTitle: string; summary: string }
+                  > = {
+                    counter: {
+                      short: config.timerMode === 'countdown' ? 'Countdown' : 'Story Clock',
+                      track: config.timerMode === 'countdown' ? 'Countdown Intro' : 'Time Locked In',
+                      editorialTitle: config.timerHeading || 'Time Held Together',
+                      summary: `Anchor ${config.startDate} · Live IST Ticker`,
+                    },
+                    message: {
+                      short: 'Letter',
+                      track: 'Liner Notes Letter',
+                      editorialTitle: config.messageHeading || 'Personal Letter',
+                      summary: config.specialMessage.slice(0, 92) + (config.specialMessage.length > 92 ? '…' : ''),
+                    },
+                    scratchCard: {
+                      short: 'Scratch Note',
+                      track: 'Hidden Foil Track',
+                      editorialTitle: config.scratchNote?.heading || 'Secret Scratch Note',
+                      summary: config.scratchNote?.coverLabel || 'Tap or rub the metallic foil to uncover',
+                    },
+                    capsules: {
+                      short: 'Open-When',
+                      track: 'Bonus Sealed Cards',
+                      editorialTitle: 'Open-When Keepsakes',
+                      summary: `${(config.capsules || []).length} sealed keepsake cards waiting inside`,
+                    },
+                    voiceNote: {
+                      short: 'Voice Note',
+                      track: 'Voice Cassette',
+                      editorialTitle: config.sounds.voiceNoteLabel || 'Personal Voice Recording',
+                      summary: 'Recorded voice tape · Tap to listen',
+                    },
+                    timeline: {
+                      short: 'Timeline',
+                      track: 'Memory Timeline',
+                      editorialTitle: 'Story Milestones',
+                      summary: `${(config.milestones || []).length} story chapters & dates`,
+                    },
+                    photos: {
+                      short: 'Photos',
+                      track: 'Visual Gallery',
+                      editorialTitle: 'Captured Memories',
+                      summary: `${photos.length} ${photos.length === 1 ? 'photo memory' : 'photo memories'}`,
+                    },
+                    finalSurprise: {
+                      short: 'Finale',
+                      track: 'Outro & Keepsake',
+                      editorialTitle: config.finalButtonText || 'Final Surprise',
+                      summary: 'Tap to launch confetti & final keepsake wish',
+                    },
+                  };
+
+                  const containerWidthClass = isBentoDesign || isEditorialDesign
+                    ? 'max-w-6xl mx-auto px-4 sm:px-6'
+                    : isScrapbookDesign || isMixtapeDesign
+                      ? 'max-w-5xl mx-auto px-4 sm:px-6'
+                      : '';
+
+                  const renderCounterBlock = (compact: boolean) => {
+                    if (isBentoDesign) {
+                      return (
+                        <div
+                          className="rounded-2xl border p-6 sm:p-8 h-full flex flex-col justify-center"
+                          style={{
+                            backgroundColor: surface.cardBg,
+                            borderColor: surface.cardBorder,
+                            boxShadow: surface.cardShadow,
+                          }}
+                        >
+                          <ElapsedStoryCounter
+                            startDate={config.startDate}
+                            startTime={config.startTime}
+                            timerMode={config.timerMode || 'elapsed'}
+                            heading={config.timerHeading}
+                            subtitle={config.timerSubtitle}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                            compact
                           />
-                        ))}
-                      </div>
-                    </header>
-
-                    {(pages.counter || pages.message) && (
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-                        {pages.counter && (
-                          <div
-                            className={`${
-                              pages.message ? 'lg:col-span-5' : 'lg:col-span-12'
-                            } rounded-2xl border p-6 sm:p-7 flex flex-col justify-between`}
+                        </div>
+                      );
+                    }
+                    if (isEditorialDesign) {
+                      return (
+                        <div
+                          className="rounded-2xl border p-6 sm:p-8"
+                          style={{
+                            backgroundColor: surface.cardBg,
+                            borderColor: surface.cardBorder,
+                            boxShadow: surface.cardShadow,
+                          }}
+                        >
+                          <p
+                            className="text-xs tracking-widest uppercase mb-4 pb-3 border-b"
                             style={{
-                              backgroundColor: surface.cardBg,
-                              borderColor: surface.cardBorder,
-                              boxShadow: surface.cardShadow,
+                              color: surface.textAccent,
+                              borderColor: surface.dividerColor,
                             }}
                           >
-                            <p
-                              className="text-xs uppercase tracking-widest pb-3 mb-4 border-b"
-                              style={{ color: surface.textAccent, borderColor: surface.dividerColor }}
-                            >
-                              Track 01 · Friendship Clock
-                            </p>
-                            <ElapsedStoryCounter
-                              startDate={config.startDate}
-                              startTime={config.startTime}
-                              timerMode={config.timerMode || 'elapsed'}
-                              heading={config.timerHeading}
-                              subtitle={config.timerSubtitle}
-                              surface={surface}
-                              font={font}
-                              textSize={textSize}
-                              compact
-                            />
-                          </div>
-                        )}
-
-                        {pages.message && (
-                          <div className={pages.counter ? 'lg:col-span-7' : 'lg:col-span-12'}>
-                            {renderPersonalMessageCard(true)}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {(hasScratchCard || hasVoiceCard) && (
-                      <div
-                        className={`grid grid-cols-1 ${
-                          hasScratchCard && hasVoiceCard ? 'md:grid-cols-2' : ''
-                        } gap-6 items-stretch`}
-                      >
-                        {hasScratchCard && (
-                          <ScratchRevealCard
-                            scratchNote={config.scratchNote}
-                            sounds={config.sounds}
+                            {config.timerMode === 'countdown'
+                              ? 'Chapter · Birthday Countdown'
+                              : 'Chapter · Elapsed Time'}
+                          </p>
+                          <ElapsedStoryCounter
+                            startDate={config.startDate}
+                            startTime={config.startTime}
+                            timerMode={config.timerMode || 'elapsed'}
+                            heading={config.timerHeading}
+                            subtitle={config.timerSubtitle}
                             surface={surface}
                             font={font}
                             textSize={textSize}
                             compact
                           />
-                        )}
-                        {hasVoiceCard && (
-                          <VoiceCassettePlayer
-                            voiceUrl={config.sounds.voiceNote}
-                            label={config.sounds.voiceNoteLabel}
-                            recipientName={recipientName}
-                            theme={theme}
+                        </div>
+                      );
+                    }
+                    if (isMixtapeDesign) {
+                      return (
+                        <div
+                          className="rounded-2xl border p-6 sm:p-8 flex flex-col justify-between h-full"
+                          style={{
+                            backgroundColor: surface.cardBg,
+                            borderColor: surface.cardBorder,
+                            boxShadow: surface.cardShadow,
+                          }}
+                        >
+                          <p
+                            className="text-xs uppercase tracking-widest pb-3 mb-4 border-b"
+                            style={{ color: surface.textAccent, borderColor: surface.dividerColor }}
+                          >
+                            Mixtape Clock · Live Tempo
+                          </p>
+                          <ElapsedStoryCounter
+                            startDate={config.startDate}
+                            startTime={config.startTime}
+                            timerMode={config.timerMode || 'elapsed'}
+                            heading={config.timerHeading}
+                            subtitle={config.timerSubtitle}
                             surface={surface}
                             font={font}
                             textSize={textSize}
                             compact
                           />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  /* 4. VELVET GLOW — CINEMATIC VERTICAL FLOW */
-                  <>
-                    {pages.counter && (
+                        </div>
+                      );
+                    }
+                    if (isScrapbookDesign) {
+                      return (
+                        <div className="rotate-[0.6deg]">
+                          <ElapsedStoryCounter
+                            startDate={config.startDate}
+                            startTime={config.startTime}
+                            timerMode={config.timerMode || 'elapsed'}
+                            heading={config.timerHeading}
+                            subtitle={config.timerSubtitle}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                            compact={compact}
+                          />
+                        </div>
+                      );
+                    }
+                    return (
                       <ElapsedStoryCounter
                         startDate={config.startDate}
                         startTime={config.startTime}
@@ -1670,150 +1525,902 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
                         font={font}
                         textSize={textSize}
                       />
-                    )}
+                    );
+                  };
 
-                    {pages.message && (
-                      <motion.section
-                        initial={{ opacity: 0, y: 28 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true, amount: 0.2 }}
-                        transition={{ duration: 0.85, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                        className="w-full max-w-3xl mx-auto px-4 sm:px-6 py-10"
-                        aria-label="Personal message"
-                      >
-                        {renderPersonalMessageCard(false)}
-                      </motion.section>
-                    )}
+                  const renderSingleSection = (key: StorySectionKey, compactMode = false) => {
+                    switch (key) {
+                      case 'counter':
+                        return compactMode || isBentoDesign || isEditorialDesign || isMixtapeDesign || isScrapbookDesign ? (
+                          <div key={key} className={compactMode ? '' : `${containerWidthClass} mb-6 sm:mb-8`}>
+                            {renderCounterBlock(compactMode)}
+                          </div>
+                        ) : (
+                          <div key={key}>{renderCounterBlock(false)}</div>
+                        );
 
-                    {pages.scratchCard && (
-                      <ScratchRevealCard
-                        scratchNote={config.scratchNote}
-                        sounds={config.sounds}
-                        surface={surface}
-                        font={font}
-                        textSize={textSize}
-                      />
-                    )}
+                      case 'message':
+                        if (compactMode || isBentoDesign || isEditorialDesign || isMixtapeDesign) {
+                          return (
+                            <div key={key} className={compactMode ? '' : `${containerWidthClass} mb-6 sm:mb-8`}>
+                              {renderPersonalMessageCard(compactMode || isBentoDesign || isMixtapeDesign)}
+                            </div>
+                          );
+                        }
+                        return (
+                          <motion.section
+                            key={key}
+                            initial={{ opacity: 0, y: 24 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true, amount: 0.2 }}
+                            transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+                            className={`w-full max-w-3xl mx-auto px-4 sm:px-6 ${
+                              isScrapbookDesign ? 'mb-8 -rotate-[0.6deg]' : 'py-10'
+                            }`}
+                            aria-label="Personal message"
+                          >
+                            {renderPersonalMessageCard(false)}
+                          </motion.section>
+                        );
 
-                    {pages.voiceNote && (
-                      <VoiceCassettePlayer
-                        voiceUrl={config.sounds.voiceNote}
-                        label={config.sounds.voiceNoteLabel}
-                        recipientName={recipientName}
-                        theme={theme}
-                        surface={surface}
-                        font={font}
-                        textSize={textSize}
-                      />
-                    )}
-                  </>
-                )}
+                      case 'scratchCard':
+                        return compactMode || isBentoDesign || isEditorialDesign || isMixtapeDesign || isScrapbookDesign ? (
+                          <div key={key} className={compactMode ? '' : `${containerWidthClass} mb-6 sm:mb-8`}>
+                            <div className={isScrapbookDesign ? '-rotate-[0.6deg]' : undefined}>
+                              <ScratchRevealCard
+                                scratchNote={config.scratchNote}
+                                sounds={config.sounds}
+                                surface={surface}
+                                font={font}
+                                textSize={textSize}
+                                compact
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          <ScratchRevealCard
+                            key={key}
+                            scratchNote={config.scratchNote}
+                            sounds={config.sounds}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                          />
+                        );
 
-                {/* OPEN-WHEN CAPSULES & VOUCHERS */}
-                {pages.capsules && (
-                  <OpenWhenCapsules
-                    capsules={config.capsules || []}
-                    sounds={config.sounds}
-                    surface={surface}
-                    font={font}
-                    textSize={textSize}
-                  />
-                )}
+                      case 'voiceNote':
+                        return compactMode || isBentoDesign || isEditorialDesign || isMixtapeDesign || isScrapbookDesign ? (
+                          <div key={key} className={compactMode ? '' : `${containerWidthClass} mb-6 sm:mb-8`}>
+                            <div className={isScrapbookDesign ? 'rotate-[0.6deg]' : undefined}>
+                              <VoiceCassettePlayer
+                                voiceUrl={config.sounds.voiceNote}
+                                label={config.sounds.voiceNoteLabel}
+                                recipientName={recipientName}
+                                theme={theme}
+                                surface={surface}
+                                font={font}
+                                textSize={textSize}
+                                compact
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          <VoiceCassettePlayer
+                            key={key}
+                            voiceUrl={config.sounds.voiceNote}
+                            label={config.sounds.voiceNoteLabel}
+                            recipientName={recipientName}
+                            theme={theme}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                          />
+                        );
 
-                {/* MILESTONE TIMELINE */}
-                {pages.timeline && (
-                  <MilestoneTimeline
-                    milestones={config.milestones || []}
-                    surface={surface}
-                    font={font}
-                    textSize={textSize}
-                  />
-                )}
+                      case 'capsules':
+                        return (
+                          <OpenWhenCapsules
+                            key={key}
+                            capsules={config.capsules || []}
+                            sounds={config.sounds}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                          />
+                        );
 
-                {/* PHOTO MEMORIES (POLAROID STACK OR CAROUSEL) */}
-                {pages.photos &&
-                  (config.galleryStyle === 'polaroid-stack' ? (
-                    <PolaroidStackGallery
-                      photos={photos}
-                      sounds={config.sounds}
-                      theme={theme}
-                      surface={surface}
-                      font={font}
-                      textSize={textSize}
-                    />
-                  ) : (
-                    <PhotoMemoriesCarousel
-                      photos={photos}
-                      sounds={config.sounds}
-                      theme={theme}
-                      surface={surface}
-                      font={font}
-                      textSize={textSize}
-                    />
-                  ))}
+                      case 'timeline':
+                        return (
+                          <MilestoneTimeline
+                            key={key}
+                            milestones={config.milestones || []}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                          />
+                        );
 
-                {/* FINAL SURPRISE */}
-                {pages.finalSurprise && (
-                  <motion.section
-                    initial={{ opacity: 0, y: 24 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.2 }}
-                    transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-                    className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-12 text-center"
-                    aria-label="Final surprise"
-                  >
-                    <motion.button
-                      type="button"
-                      onClick={handleFinalSurprise}
-                      whileHover={{ scale: 1.04 }}
-                      whileTap={{ scale: 0.96 }}
-                      className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl font-medium text-base sm:text-lg transition-shadow focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
-                      style={primaryCtaStyle}
-                    >
-                      <Heart className="w-5 h-5 fill-current" aria-hidden="true" />
-                      <span>{config.finalButtonText}</span>
-                    </motion.button>
-                  </motion.section>
-                )}
+                      case 'photos':
+                        return config.galleryStyle === 'polaroid-stack' ? (
+                          <PolaroidStackGallery
+                            key={key}
+                            photos={photos}
+                            sounds={config.sounds}
+                            theme={theme}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                          />
+                        ) : (
+                          <PhotoMemoriesCarousel
+                            key={key}
+                            photos={photos}
+                            sounds={config.sounds}
+                            theme={theme}
+                            surface={surface}
+                            font={font}
+                            textSize={textSize}
+                          />
+                        );
 
-                {!pages.counter &&
-                  !pages.message &&
-                  !pages.timeline &&
-                  !hasScratchCard &&
-                  !pages.capsules &&
-                  !hasVoiceCard &&
-                  !pages.photos &&
-                  !pages.finalSurprise && (
-                    <div className="min-h-[70vh] flex items-center justify-center px-6">
-                      <ParallaxCard
-                        tiltMax={2.8}
-                        shiftMax={4}
-                        glareOpacity={0.06}
-                        className={`relative max-w-md w-full ${surface.radiusClass} p-8 border text-center overflow-hidden`}
-                        style={{
-                          backgroundColor: surface.cardBg,
-                          borderColor: surface.cardBorder,
-                          boxShadow: surface.cardShadow,
-                        }}
-                      >
-                        {renderRelationIcon('w-8 h-8 mx-auto mb-4')}
-                        <h2
-                          className="text-2xl font-semibold mb-2"
-                          style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
+                      case 'finalSurprise':
+                        return (
+                          <motion.section
+                            key={key}
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true, amount: 0.2 }}
+                            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                            className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-6 pb-8 text-center"
+                            aria-label="Final surprise"
+                          >
+                            <motion.button
+                              type="button"
+                              onClick={handleFinalSurprise}
+                              whileHover={{ scale: 1.04 }}
+                              whileTap={{ scale: 0.96 }}
+                              className="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl font-medium text-base sm:text-lg transition-shadow focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
+                              style={primaryCtaStyle}
+                            >
+                              <Heart className="w-5 h-5 fill-current" aria-hidden="true" />
+                              <span>{config.finalButtonText}</span>
+                            </motion.button>
+                          </motion.section>
+                        );
+                    }
+                  };
+
+                  /* ────────────────────────────────────────────────────────────────────────────
+                   * DESIGN 1 · EDITORIAL MONOGRAPH — INTERACTIVE MULTI-PAGE FLIP-BOOK
+                   * ──────────────────────────────────────────────────────────────────────────── */
+                  if (isEditorialDesign) {
+                    const safeIdx = Math.min(editorialSpreadIndex, activeSections.length - 1);
+                    const currentSectionKey = activeSections[safeIdx];
+
+                    return (
+                      <div className="max-w-5xl mx-auto px-4 sm:px-6">
+                        <header className="pt-2 pb-6 text-center">
+                          <div
+                            className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs tracking-widest uppercase mb-2.5"
+                            style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
+                          >
+                            <span>{recipientName ? `Dedicated to ${recipientName}` : 'Special Keepsake'}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{occasionLabel}</span>
+                            {pages.counter && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="tabular-nums">{config.startDate}</span>
+                              </>
+                            )}
+                          </div>
+                          <h1
+                            className="font-semibold tracking-tight text-balance mb-4"
+                            style={{
+                              fontFamily: font.displayFont,
+                              fontSize: textSize.heroHeading,
+                              color: surface.textPrimary,
+                            }}
+                          >
+                            {surprise.title || config.welcomeHeading}
+                          </h1>
+
+                          {/* Flip-Book Toolbar: Chapter Tabs + Page Mode Toggle */}
+                          <div
+                            className="flex flex-wrap items-center justify-between gap-3 py-3 border-y mt-4"
+                            style={{ borderColor: surface.dividerColor }}
+                          >
+                            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+                              {activeSections.map((secKey, idx) => {
+                                const isCurrent = !editorialFullView && idx === safeIdx;
+                                return (
+                                  <button
+                                    key={secKey}
+                                    type="button"
+                                    onClick={() => {
+                                      setEditorialFullView(false);
+                                      setEditorialSpreadIndex(idx);
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all cursor-pointer border"
+                                    style={{
+                                      backgroundColor: isCurrent ? surface.textPrimary : 'transparent',
+                                      color: isCurrent ? '#FAF6F0' : surface.textSecondary,
+                                      borderColor: isCurrent ? surface.textPrimary : surface.dividerColor,
+                                    }}
+                                  >
+                                    {String(idx + 1).padStart(2, '0')} · {sectionMetaMap[secKey].short}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setEditorialFullView((v) => !v)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                              style={{
+                                borderColor: surface.dividerColor,
+                                color: surface.textPrimary,
+                                backgroundColor: surface.subtleSurface,
+                              }}
+                            >
+                              {editorialFullView ? (
+                                <>
+                                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Flip-Book Mode</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ScrollText className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Read All Pages</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </header>
+
+                        {!editorialFullView ? (
+                          <div className="pb-12">
+                            <AnimatePresence mode="wait">
+                              <PageTurnTransition
+                                key={`ed-page-${currentSectionKey}`}
+                                animation={resolvedPageAnimation}
+                              >
+                                <div
+                                  className="rounded-2xl border p-5 sm:p-10 min-h-[54vh] flex flex-col justify-between relative"
+                                  style={{
+                                    backgroundColor: surface.cardBg,
+                                    borderColor: surface.cardBorder,
+                                    boxShadow: surface.cardShadow,
+                                  }}
+                                >
+                                  <div
+                                    className="flex items-center justify-between gap-2 pb-4 mb-6 border-b text-xs uppercase tracking-widest"
+                                    style={{ borderColor: surface.dividerColor, color: surface.textAccent }}
+                                  >
+                                    <span>
+                                      Chapter {String(safeIdx + 1).padStart(2, '0')} · {sectionMetaMap[currentSectionKey].editorialTitle}
+                                    </span>
+                                    <span className="tabular-nums" style={{ color: surface.textSecondary }}>
+                                      Page {safeIdx + 1} / {activeSections.length}
+                                    </span>
+                                  </div>
+
+                                  <div className="my-auto">
+                                    {renderSingleSection(currentSectionKey, true)}
+                                  </div>
+
+                                  <div
+                                    className="flex items-center justify-between gap-3 pt-6 mt-8 border-t"
+                                    style={{ borderColor: surface.dividerColor }}
+                                  >
+                                    <button
+                                      type="button"
+                                      disabled={safeIdx === 0}
+                                      onClick={() => setEditorialSpreadIndex((i) => Math.max(0, i - 1))}
+                                      className="min-h-[42px] px-4 py-2 rounded-xl border text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 disabled:opacity-35 cursor-pointer"
+                                      style={{
+                                        borderColor: surface.cardBorder,
+                                        color: surface.textPrimary,
+                                        backgroundColor: surface.subtleSurface,
+                                      }}
+                                    >
+                                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                                      <span>Previous Page</span>
+                                    </button>
+
+                                    <span
+                                      className="hidden sm:inline text-xs tabular-nums"
+                                      style={{ color: surface.textSecondary }}
+                                    >
+                                      Spread {safeIdx + 1} of {activeSections.length}
+                                    </span>
+
+                                    {safeIdx < activeSections.length - 1 ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setEditorialSpreadIndex((i) => Math.min(activeSections.length - 1, i + 1))
+                                        }
+                                        className="min-h-[42px] px-5 py-2 rounded-xl text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                                        style={primaryCtaStyle}
+                                      >
+                                        <span>Next Page · {sectionMetaMap[activeSections[safeIdx + 1]].short}</span>
+                                        <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditorialSpreadIndex(0)}
+                                        className="min-h-[42px] px-4 py-2 rounded-xl border text-xs sm:text-sm font-medium cursor-pointer"
+                                        style={{
+                                          borderColor: surface.cardBorder,
+                                          color: surface.textPrimary,
+                                        }}
+                                      >
+                                        Back to Page 1
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </PageTurnTransition>
+                            </AnimatePresence>
+                          </div>
+                        ) : (
+                          <div className="space-y-8 pb-12">
+                            {activeSections.map((k, idx) => (
+                              <SectionMotionStage key={k} animation={resolvedPageAnimation} index={idx}>
+                                {renderSingleSection(k)}
+                              </SectionMotionStage>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  /* ────────────────────────────────────────────────────────────────────────────
+                   * DESIGN 2 · ARCHITECTURAL BENTO — MODULAR INTERACTIVE GRID + FOCUS STAGE
+                   * ──────────────────────────────────────────────────────────────────────────── */
+                  if (isBentoDesign) {
+                    const activeFocusIdx = bentoFocusKey ? activeSections.indexOf(bentoFocusKey) : -1;
+
+                    return (
+                      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-16">
+                        <div
+                          className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b"
+                          style={{ borderColor: surface.dividerColor }}
                         >
-                          {config.welcomeHeading}
-                        </h2>
-                        <p
-                          className="text-sm opacity-90"
-                          style={{ fontFamily: font.bodyFont, color: surface.textSecondary }}
+                          <div>
+                            <h1
+                              className="text-2xl sm:text-3xl font-semibold tracking-tight"
+                              style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
+                            >
+                              {surprise.title ||
+                                (recipientName ? `For ${recipientName}` : config.welcomeHeading)}
+                            </h1>
+                            <p className="text-xs font-mono mt-1" style={{ color: surface.textAccent }}>
+                              {recipientName ? `${recipientName} · ` : ''}
+                              {occasionLabel} · {activeSections.length} Modules
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBentoFocusKey(null);
+                              setBentoFullView((v) => !v);
+                            }}
+                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                            style={{
+                              borderColor: surface.cardBorder,
+                              backgroundColor: surface.cardBg,
+                              color: surface.textPrimary,
+                            }}
+                          >
+                            {bentoFullView ? (
+                              <>
+                                <Grid className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Bento Grid View</span>
+                              </>
+                            ) : (
+                              <>
+                                <ScrollText className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Expand Full Scroll</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        {bentoFocusKey && activeFocusIdx !== -1 ? (
+                          <AnimatePresence mode="wait">
+                            <PageTurnTransition
+                              key={`bento-focus-${bentoFocusKey}`}
+                              animation={resolvedPageAnimation}
+                            >
+                              <div
+                                className="rounded-2xl border p-5 sm:p-8 space-y-6"
+                                style={{
+                                  backgroundColor: surface.cardBg,
+                                  borderColor: surface.cardBorder,
+                                  boxShadow: surface.cardShadow,
+                                }}
+                              >
+                                <div
+                                  className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b"
+                                  style={{ borderColor: surface.dividerColor }}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setBentoFocusKey(null)}
+                                    className="px-3.5 py-2 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                                    style={{
+                                      borderColor: surface.cardBorder,
+                                      color: surface.textPrimary,
+                                      backgroundColor: surface.subtleSurface,
+                                    }}
+                                  >
+                                    <Grid className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>All Bento Modules</span>
+                                  </button>
+
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={activeFocusIdx === 0}
+                                      onClick={() => setBentoFocusKey(activeSections[activeFocusIdx - 1])}
+                                      className="p-2 rounded-lg border disabled:opacity-35 cursor-pointer"
+                                      style={{ borderColor: surface.cardBorder, color: surface.textPrimary }}
+                                      aria-label="Previous module"
+                                    >
+                                      <ChevronLeft className="w-4 h-4" />
+                                    </button>
+                                    <span className="text-xs font-mono tabular-nums" style={{ color: surface.textAccent }}>
+                                      {String(activeFocusIdx + 1).padStart(2, '0')} / {String(activeSections.length).padStart(2, '0')}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      disabled={activeFocusIdx === activeSections.length - 1}
+                                      onClick={() => setBentoFocusKey(activeSections[activeFocusIdx + 1])}
+                                      className="p-2 rounded-lg border disabled:opacity-35 cursor-pointer"
+                                      style={{ borderColor: surface.cardBorder, color: surface.textPrimary }}
+                                      aria-label="Next module"
+                                    >
+                                      <ChevronRight className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {renderSingleSection(bentoFocusKey, true)}
+                              </div>
+                            </PageTurnTransition>
+                          </AnimatePresence>
+                        ) : !bentoFullView ? (
+                          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+                            {activeSections.map((key, idx) => {
+                              const spanClass =
+                                key === 'counter'
+                                  ? 'md:col-span-5'
+                                  : key === 'message'
+                                    ? 'md:col-span-7'
+                                    : key === 'finalSurprise'
+                                      ? 'md:col-span-12'
+                                      : 'md:col-span-6';
+                              const meta = sectionMetaMap[key];
+
+                              return (
+                                <SectionMotionStage
+                                  key={key}
+                                  animation={resolvedPageAnimation}
+                                  index={idx}
+                                  className={spanClass}
+                                >
+                                  <div
+                                    className="h-full rounded-2xl border p-5 sm:p-6 flex flex-col justify-between gap-4 transition-transform hover:-translate-y-0.5"
+                                    style={{
+                                      backgroundColor: surface.cardBg,
+                                      borderColor: surface.cardBorder,
+                                      boxShadow: surface.cardShadow,
+                                    }}
+                                  >
+                                    <div className="flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: surface.dividerColor }}>
+                                      <span className="text-xs font-mono uppercase tracking-wider" style={{ color: surface.textAccent }}>
+                                        {String(idx + 1).padStart(2, '0')} // {meta.short}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setBentoFocusKey(key)}
+                                        className="px-2.5 py-1 rounded-lg border text-xs inline-flex items-center gap-1 cursor-pointer hover:opacity-85"
+                                        style={{
+                                          borderColor: surface.cardBorder,
+                                          color: surface.textPrimary,
+                                          backgroundColor: surface.subtleSurface,
+                                        }}
+                                      >
+                                        <Maximize2 className="w-3 h-3" aria-hidden="true" />
+                                        <span>Open</span>
+                                      </button>
+                                    </div>
+
+                                    {key === 'counter' ? (
+                                      <ElapsedStoryCounter
+                                        startDate={config.startDate}
+                                        startTime={config.startTime}
+                                        timerMode={config.timerMode || 'elapsed'}
+                                        heading={config.timerHeading}
+                                        subtitle={config.timerSubtitle}
+                                        surface={surface}
+                                        font={font}
+                                        textSize={textSize}
+                                        compact
+                                      />
+                                    ) : key === 'finalSurprise' ? (
+                                      <div className="flex flex-wrap items-center justify-between gap-4 py-2">
+                                        <div>
+                                          <h3 className="text-lg font-semibold" style={{ fontFamily: font.displayFont }}>
+                                            {meta.editorialTitle}
+                                          </h3>
+                                          <p className="text-xs mt-0.5" style={{ color: surface.textSecondary }}>
+                                            {meta.summary}
+                                          </p>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={handleFinalSurprise}
+                                          className="px-6 py-3 rounded-xl font-medium text-sm inline-flex items-center gap-2 cursor-pointer"
+                                          style={primaryCtaStyle}
+                                        >
+                                          <Heart className="w-4 h-4 fill-current" aria-hidden="true" />
+                                          <span>{config.finalButtonText}</span>
+                                        </button>
+                                      </div>
+                                    ) : key === 'photos' && photos.length > 0 ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => setBentoFocusKey('photos')}
+                                        className="text-left space-y-3 cursor-pointer group"
+                                      >
+                                        <div className="grid grid-cols-3 gap-2">
+                                          {photos.slice(0, 3).map((p) => (
+                                            <img
+                                              key={p.id}
+                                              src={p.url}
+                                              alt={p.caption || 'Memory thumbnail'}
+                                              referrerPolicy="no-referrer"
+                                              className="w-full h-24 rounded-xl object-cover border"
+                                              style={{ borderColor: surface.cardBorder }}
+                                            />
+                                          ))}
+                                        </div>
+                                        <p className="text-xs font-medium group-hover:underline" style={{ color: surface.textAccent }}>
+                                          {meta.summary} — Click to open interactive gallery →
+                                        </p>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => setBentoFocusKey(key)}
+                                        className="text-left space-y-2 cursor-pointer group my-auto"
+                                      >
+                                        <h3
+                                          className="text-lg sm:text-xl font-semibold"
+                                          style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
+                                        >
+                                          {meta.editorialTitle}
+                                        </h3>
+                                        <p className="text-sm leading-relaxed line-clamp-3" style={{ color: surface.textSecondary }}>
+                                          {meta.summary}
+                                        </p>
+                                        <span className="inline-block text-xs font-medium pt-1 group-hover:underline" style={{ color: surface.textAccent }}>
+                                          Open Interactive Module →
+                                        </span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </SectionMotionStage>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="space-y-6">
+                            {activeSections.map((k, idx) => (
+                              <SectionMotionStage key={k} animation={resolvedPageAnimation} index={idx}>
+                                {renderSingleSection(k)}
+                              </SectionMotionStage>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  /* ────────────────────────────────────────────────────────────────────────────
+                   * DESIGN 3 · RETRO MIXTAPE LOUNGE — PLAYABLE TRACK CONSOLE + VINYL DECK
+                   * ──────────────────────────────────────────────────────────────────────────── */
+                  if (isMixtapeDesign) {
+                    const safeTrackIdx = Math.min(mixtapeTrackIndex, activeSections.length - 1);
+                    const currentTrackKey = activeSections[safeTrackIdx];
+
+                    return (
+                      <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-16">
+                        <header
+                          className="rounded-2xl border p-5 sm:p-7 mb-6 flex flex-wrap items-center justify-between gap-4"
+                          style={{
+                            backgroundColor: surface.cardBg,
+                            borderColor: surface.cardBorder,
+                            boxShadow: surface.cardShadow,
+                          }}
                         >
-                          {recipientName
-                            ? `A quiet keepsake made for ${recipientName}.`
-                            : config.welcomeSubtitle}
-                        </p>
-                      </ParallaxCard>
-                    </div>
-                  )}
+                          <div className="flex items-center gap-4">
+                            <motion.div
+                              animate={{ rotate: 360 }}
+                              transition={{ repeat: Infinity, duration: 9, ease: 'linear' }}
+                              className="w-12 h-12 rounded-full border-2 flex items-center justify-center shrink-0"
+                              style={{
+                                borderColor: surface.textAccent,
+                                background: 'radial-gradient(circle, rgba(255,255,255,0.16) 0%, rgba(0,0,0,0.6) 62%)',
+                              }}
+                              aria-hidden="true"
+                            >
+                              <Disc3 className="w-5 h-5" style={{ color: surface.textAccent }} />
+                            </motion.div>
+                            <div>
+                              <p
+                                className="text-xs uppercase tracking-widest mb-1 inline-flex items-center gap-1.5"
+                                style={{ color: surface.textAccent }}
+                              >
+                                {(relation === 'friend' || relation === 'brother' || config.occasion === 'friendship') && (
+                                  <Crown className="w-3.5 h-3.5" aria-hidden="true" />
+                                )}
+                                <span>
+                                  {recipientName ? `Mixtape For ${recipientName}` : 'Keepsake Mixtape'} ·{' '}
+                                  {relation === 'friend' || relation === 'brother' || config.occasion === 'friendship'
+                                    ? 'Bhaichara On Top'
+                                    : occasionLabel}
+                                </span>
+                              </p>
+                              <h1
+                                className="text-xl sm:text-3xl font-semibold tracking-tight"
+                                style={{ fontFamily: font.displayFont, color: surface.textPrimary }}
+                              >
+                                {surprise.title || config.welcomeHeading}
+                              </h1>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-end gap-1 h-5" aria-hidden="true">
+                              {[0.5, 0.95, 0.6, 1.0, 0.72].map((hScale, barIdx) => (
+                                <motion.span
+                                  key={barIdx}
+                                  animate={{ scaleY: [0.3, hScale, 0.35] }}
+                                  transition={{
+                                    repeat: Infinity,
+                                    duration: 0.8 + barIdx * 0.12,
+                                    ease: 'easeInOut',
+                                  }}
+                                  className="w-1 h-5 rounded-full origin-bottom"
+                                  style={{ backgroundColor: surface.textAccent }}
+                                />
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setMixtapeFullView((v) => !v)}
+                              className="px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer"
+                              style={{
+                                borderColor: surface.cardBorder,
+                                color: surface.textPrimary,
+                                backgroundColor: surface.subtleSurface,
+                              }}
+                            >
+                              {mixtapeFullView ? 'Deck Mode' : 'Full Side A/B'}
+                            </button>
+                          </div>
+                        </header>
+
+                        {!mixtapeFullView ? (
+                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                            {/* Left: Side A / B Interactive Tracklist */}
+                            <aside
+                              className="lg:col-span-4 rounded-2xl border p-4 space-y-2"
+                              style={{
+                                backgroundColor: surface.cardBg,
+                                borderColor: surface.cardBorder,
+                                boxShadow: surface.cardShadow,
+                              }}
+                            >
+                              <div className="flex items-center justify-between px-2 pb-2 border-b text-xs font-mono uppercase tracking-wider" style={{ borderColor: surface.dividerColor, color: surface.textAccent }}>
+                                <span>Tracklist · {activeSections.length} Tracks</span>
+                                <span>Side A/B</span>
+                              </div>
+                              {activeSections.map((trackKey, idx) => {
+                                const active = idx === safeTrackIdx;
+                                const meta = sectionMetaMap[trackKey];
+                                return (
+                                  <button
+                                    key={trackKey}
+                                    type="button"
+                                    onClick={() => setMixtapeTrackIndex(idx)}
+                                    className="w-full text-left px-3 py-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer"
+                                    style={{
+                                      backgroundColor: active ? surface.subtleSurface : 'transparent',
+                                      borderColor: active ? surface.textAccent : 'transparent',
+                                    }}
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="text-[11px] font-mono tabular-nums" style={{ color: surface.textAccent }}>
+                                        Track {String(idx + 1).padStart(2, '0')}
+                                      </p>
+                                      <p className="text-sm font-medium truncate" style={{ color: surface.textPrimary }}>
+                                        {meta.track}
+                                      </p>
+                                    </div>
+                                    <ChevronRight
+                                      className="w-4 h-4 shrink-0"
+                                      style={{ color: active ? surface.textAccent : surface.textSecondary }}
+                                    />
+                                  </button>
+                                );
+                              })}
+                            </aside>
+
+                            {/* Right: Active Cassette Deck Stage */}
+                            <div className="lg:col-span-8">
+                              <AnimatePresence mode="wait">
+                                <PageTurnTransition
+                                  key={`mixtape-track-${currentTrackKey}`}
+                                  animation={resolvedPageAnimation}
+                                >
+                                  <div
+                                    className="rounded-2xl border p-5 sm:p-7 space-y-6"
+                                    style={{
+                                      backgroundColor: surface.cardBg,
+                                      borderColor: surface.cardBorder,
+                                      boxShadow: surface.cardShadow,
+                                    }}
+                                  >
+                                    <div
+                                      className="flex items-center justify-between gap-2 pb-3 border-b text-xs font-mono uppercase"
+                                      style={{ borderColor: surface.dividerColor, color: surface.textAccent }}
+                                    >
+                                      <span>
+                                        Now Playing · Track {String(safeTrackIdx + 1).padStart(2, '0')} — {sectionMetaMap[currentTrackKey].track}
+                                      </span>
+                                    </div>
+
+                                    {renderSingleSection(currentTrackKey, true)}
+
+                                    <div
+                                      className="flex items-center justify-between gap-3 pt-4 border-t"
+                                      style={{ borderColor: surface.dividerColor }}
+                                    >
+                                      <button
+                                        type="button"
+                                        disabled={safeTrackIdx === 0}
+                                        onClick={() => setMixtapeTrackIndex((i) => Math.max(0, i - 1))}
+                                        className="min-h-[40px] px-4 py-2 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-35 cursor-pointer"
+                                        style={{ borderColor: surface.cardBorder, color: surface.textPrimary }}
+                                      >
+                                        <ChevronLeft className="w-4 h-4" />
+                                        <span>Prev Track</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setMixtapeTrackIndex((i) =>
+                                            i < activeSections.length - 1 ? i + 1 : 0
+                                          )
+                                        }
+                                        className="min-h-[40px] px-5 py-2 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                                        style={primaryCtaStyle}
+                                      >
+                                        <span>
+                                          {safeTrackIdx < activeSections.length - 1
+                                            ? `Next Track · ${sectionMetaMap[activeSections[safeTrackIdx + 1]].short}`
+                                            : 'Replay Side A'}
+                                        </span>
+                                        <ChevronRight className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                </PageTurnTransition>
+                              </AnimatePresence>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-6">
+                            {activeSections.map((k, idx) => (
+                              <SectionMotionStage key={k} animation={resolvedPageAnimation} index={idx}>
+                                {renderSingleSection(k)}
+                              </SectionMotionStage>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  /* ────────────────────────────────────────────────────────────────────────────
+                   * DESIGN 4 · SCRAPBOOK JOURNAL — STAGGERED CRAFT PINBOARD & TAPED COLLAGE
+                   * ──────────────────────────────────────────────────────────────────────────── */
+                  if (isScrapbookDesign) {
+                    return (
+                      <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-16">
+                        <header className="pt-4 pb-8 text-center">
+                          <div
+                            className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs tracking-widest uppercase mb-3"
+                            style={{ color: surface.textAccent, fontFamily: font.bodyFont }}
+                          >
+                            <span>{recipientName ? `Crafted for ${recipientName}` : 'Handmade Scrapbook'}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{occasionLabel}</span>
+                          </div>
+                          <h1
+                            className="font-semibold tracking-tight text-balance mb-4"
+                            style={{
+                              fontFamily: font.displayFont,
+                              fontSize: textSize.heroHeading,
+                              color: surface.textPrimary,
+                            }}
+                          >
+                            {surprise.title || config.welcomeHeading}
+                          </h1>
+
+                          {/* Quick Jump Bookmark Strip */}
+                          <div className="flex items-center justify-center flex-wrap gap-2 pt-2">
+                            {activeSections.map((k, idx) => (
+                              <a
+                                key={k}
+                                href={`#scrapbook-${k}`}
+                                className="px-3 py-1 rounded-lg border border-dashed text-xs font-medium transition-transform hover:-translate-y-0.5"
+                                style={{
+                                  backgroundColor: surface.cardBg,
+                                  borderColor: surface.cardBorder,
+                                  color: surface.textPrimary,
+                                }}
+                              >
+                                #{idx + 1} {sectionMetaMap[k].short}
+                              </a>
+                            ))}
+                          </div>
+                        </header>
+
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
+                          {activeSections.map((k, idx) => {
+                            const fullSpan =
+                              k === 'photos' ||
+                              k === 'timeline' ||
+                              k === 'capsules' ||
+                              k === 'finalSurprise';
+                            const tiltClass =
+                              idx % 2 === 0 ? 'md:-rotate-[0.8deg]' : 'md:rotate-[0.9deg] md:mt-5';
+                            return (
+                              <div
+                                key={k}
+                                id={`scrapbook-${k}`}
+                                className={`${fullSpan ? 'md:col-span-12' : 'md:col-span-6'} ${tiltClass}`}
+                              >
+                                <SectionMotionStage animation={resolvedPageAnimation} index={idx}>
+                                  {renderSingleSection(k, !fullSpan)}
+                                </SectionMotionStage>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  /* ────────────────────────────────────────────────────────────────────────────
+                   * DESIGN 5 · VELVET GLOW — LUMINOUS FLOATING SCROLLTELLING
+                   * ──────────────────────────────────────────────────────────────────────────── */
+                  return activeSections.map((k, idx) => (
+                    <SectionMotionStage key={k} animation={resolvedPageAnimation} index={idx}>
+                      {renderSingleSection(k)}
+                    </SectionMotionStage>
+                  ));
+                })()}
               </div>
             </main>
           </PageTurnTransition>
@@ -1821,7 +2428,7 @@ export function PublicSurpriseView({ surprise }: PublicSurpriseViewProps) {
 
         {/* EXITED / GOODBYE SCREEN */}
         {phase === 'exited' && (
-          <PageTurnTransition key="scene-exited">
+          <PageTurnTransition key="scene-exited" animation={resolvedPageAnimation}>
             <main className="min-h-screen w-full flex items-center justify-center px-6 py-12 text-center">
               <ParallaxCard
                 tiltMax={3}

@@ -35,6 +35,15 @@
   text-wrap: balance;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Custom subtle scrollbars for Admin Studio */
 ::-webkit-scrollbar {
   width: 6px;

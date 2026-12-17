@@ -41,7 +41,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
 
   return (
     <div className="min-h-screen w-full bg-slate-950 text-slate-100 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-7 sm:p-9 shadow-2xl">
+      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-8 shadow-2xl">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/25 flex items-center justify-center shrink-0">
             {isFirstRunSetup ? (
@@ -77,7 +77,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="creator@example.com"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
             />
           </div>
 
@@ -94,7 +94,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={isFirstRunSetup ? 'Minimum 8 characters' : 'Enter password'}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
             />
           </div>
 
@@ -112,7 +112,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter password"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400"
               />
             </div>
           )}
@@ -129,7 +129,7 @@ export function AdminAuthGate({ authStatus, onAuthenticated }: AdminAuthGateProp
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <KeyRound className="w-4 h-4" aria-hidden="true" />
             <span>
